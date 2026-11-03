@@ -197,5 +197,6 @@ record at the start of secure RAM instead.
 
 ## Open items
 
-- RSA-2048 key generation in plaintext format is unavailable on RSIP-E50D (PSA Arch crypto test
-  216); request a wrapped key instead. Details: [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) §2.
+- RSA-2048 key generation is unavailable on RSIP-E50D in either key format (PSA Arch crypto
+  test 216): plaintext keygen is not in the driver, and the wrapped path is not built. Details:
+  [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) §2.

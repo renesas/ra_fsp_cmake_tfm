@@ -39,7 +39,7 @@ wins.
 
 | Question | Settled position | Thread |
 |---|---|---|
-| Can RSIP-E50D generate RSA-2048 keys? | **Not in plaintext.** The guard in `rsa_alt_process.c` is on `BSP_FEATURE_RSIP_*_SUPPORTED` — silicon, not configuration. `PSA_CRYPTO_CFG_RSA_FORMAT` is already `3`; **there is no switch**. RA6M5 passes because SCE9 is in the list. | D097→D098→D099→**D111** |
+| Can RSIP-E50D generate RSA-2048 keys? | **No, in either key format.** Plaintext: the guard in `rsa_alt_process.c` is on `BSP_FEATURE_RSIP_*_SUPPORTED` — silicon, not configuration; RA6M5 passes because SCE9 is in the list. Wrapped: it needs `MBEDTLS_PSA_CRYPTO_ACCEL_DRV_C`, which this port never defines, so a vendor-defined key type returns `PSA_ERROR_NOT_SUPPORTED`. **There is no switch either way.** | D097→D098→D099→D111→**D160** |
 | Does BL2 link FSP's `flash_map.c` or TF-M's? | **TF-M's.** TF-M supplies `struct flash_area` and the `flash_area_*` functions; FSP's HAL sits underneath as an `ARM_DRIVER_FLASH` behind `fa_driver` — the arrangement four ST platforms already use. `rm_mcuboot_port` is in `FSP_MODULES_NEVER_BUILT` and `bl2/CMakeLists.txt` is byte-identical to TF-Mv2.2.0. **The image LAYOUT is a separate question and is unaffected**: `FLASH_AREA_*_OFFSET/SIZE` derive from the solution's `BSP_PARTITION_*` whichever backend reads them. | D075→D076→D079→D082→D085→D090→**D091** |
 | Why did RA8M2's first boot HardFault? | **MRAM's MRCPFB was non-secure.** `BSP_CFG_CLOCKS_SECURE (0)` clears `BSP_TZ_CFG_MSAR` bit 4 and the first MRAM access faults at `0x4013C000`. Worked around with `BSP_TZ_CFG_MSAR=0`, **still open** pending an e2 generator fix. | D092→**D093** |
 | Why was BL2 silent on RTT under IAR? | **Two independent blockers.** TF-M's `toolchain_IARARM.cmake` redirects `__write` to DLIB's buffered writer, so the port's hook is unreachable and output goes to semihosting — fixed by implementing `__dwrite`. DLIB also buffers stdout and BL2 never flushes — fixed by `setvbuf`. Neither alone is sufficient. | D107→D108→**D110** |
@@ -5351,7 +5351,7 @@ carry the three-build table.
 
 ## D111 — supersedes [D098]: there is no config switch for the RSA-2048 keygen gap; the guard is on the engine
 
-**Date:** 2026-10-09 · **Status:** Accepted · **Corrects:** [D098], [D099], [D104] · **Evidence:** Corrects [D098], and the wording it put into [D099], [D104] and the management milestone page
+**Date:** 2026-10-09 · **Status:** Superseded by D160 · **Corrects:** [D098], [D099], [D104] · **Evidence:** Corrects [D098], and the wording it put into [D099], [D104] and the management milestone page
 
 ### What [D098] claimed, and why it was wrong
 
@@ -8789,3 +8789,68 @@ that was the question.
 header moves every line below it, so it belongs in one change with `check_arch_lines.py` and
 the documents citing those files. `ra_fsp_cmake_tfm` still has no root `LICENSE`; drafts of it
 and of a third-party notice are in `docs/General_tech_review/`, which does not ship.
+
+---
+
+## D160 — [D111] shut the plaintext route and left the wrapped one open; both are shut, and the config it cited is in no build
+
+**Date:** 2026-11-03 · **Status:** Accepted · **Supersedes:** [D111] · **Builds on:** [D098], [D159] · **Evidence:** the two GNUARM build trees of [D159]: 868 compile commands in RA8M2's `compile_commands.json`, none defining `MBEDTLS_PSA_CRYPTO_ACCEL_DRV_C`, and no header anywhere under either tree defining it; `vendor_flag` written in exactly two places in the whole compiled set
+
+### The question, and the owner's answer
+
+Asked whether wrapped RSA key generation reaches the engine by any route that does not need
+`MBEDTLS_PSA_CRYPTO_ACCEL_DRV_C`. **No.** Wrapped key generation through the PSA API is possible
+only with that macro defined. RSIP-E50D accepts plaintext key *import*, but does not generate
+plaintext keys in the current driver.
+
+### What [D111] established, and this entry keeps
+
+Plaintext RSA-2048 keygen is refused by a silicon guard on `BSP_FEATURE_RSIP_*_SUPPORTED` in
+`rsa_alt_process.c`, not by configuration. RA6M5 passes because SCE9 is in that list. PSA Arch
+test 216 asks for a plaintext key and takes the refused branch. Unchanged.
+
+### Three things in it that do not hold
+
+| [D111] | measured now |
+|---|---|
+| "`rsip_e50d_fsp_cfg.h` — **no such file**" | It exists, at `platform/ext/accelerator/renesas/rsip_e50d/rsip_e50d_fsp_cfg.h`, and sets all three `PSA_CRYPTO_CFG_*_FORMAT` to plaintext. [D111] looked in the e2 project's FSP tree, where [D098] had placed it; the file is in the TF-M tree. |
+| "our config selects plaintext → `ra_cfg/arm/mbedtls/config.h:29` = `3`" | That file is in no build. The accelerator restates the parts the ALT sources need, and the generated configuration is never compiled. [D098] was right that the port's own config selects plaintext, and wrong only about where to change it. |
+| "requires the *caller* to request a wrapped/vendor key" | A caller cannot, in this build. |
+
+### Why a caller cannot
+
+Two independent gates, both closed:
+
+- **The macro.** `MBEDTLS_PSA_CRYPTO_ACCEL_DRV_C` is defined in no compile command and no header
+  of either build. FSP defines it at `ra_cfg/arm/mbedtls/config.h:2530`, in the file TF-M does
+  not compile. `psa_crypto.c` gates its vendor-key branches on it, so a vendor-defined key type
+  falls through `psa_generate_key()` and `psa_import_key()` to the transparent path and returns
+  `PSA_ERROR_NOT_SUPPORTED`.
+- **The format.** With `PSA_CRYPTO_CFG_RSA_FORMAT` at plaintext, the wrapped entries of
+  `g_rsa_keygen_lookup[]` and its peers are not built, so they are NULL. Defining the macro
+  without also setting the wrapped bit would index a NULL function pointer.
+
+The runtime path is shut by the same macro. The only writes to `ctx->vendor_flag` in the compiled
+set are two in FSP's `psa_crypto_aead.c`, both inside
+`#if defined(MBEDTLS_PSA_CRYPTO_ACCEL_DRV_C)`. The flag stays 0, so `gcm_alt.c`'s call to
+`psa_aead_setup_vendor()` never runs. Its stub in `crypto_hw.c` is needed only to link, because
+that call site is not under the macro; it panics so that enabling the macro without the vendor
+driver fails at once.
+
+### What this changes
+
+- **A customer-facing instruction was not actionable.** [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)
+  §2 said "`PSA_CRYPTO_CFG_RSA_FORMAT` is already `3`. Request a wrapped key for hardware key
+  generation on RSIP-E50D." Both halves fail: the `3` is from a file the build does not read, and
+  the request returns `PSA_ERROR_NOT_SUPPORTED`. §2 now states both closed routes and what
+  enabling the wrapped path would take. [RA8M2_SOLUTION.md](RA8M2_SOLUTION.md)'s open item
+  follows it.
+- **Two comment rewrites, the first of them wrong.** TF-M `67250325a` replaced "never set by
+  TF-M's upstream Mbed TLS core" — wrong about which core — with "the call is reachable", which
+  is wrong about the outcome: it assumed FSP's patched core sets the flag unconditionally and
+  never checked the `#if` around the two assignments. `891e2326b` states the measured position.
+- **The lesson is [D111]'s own method note, repeated.** That entry closed by recommending "one
+  command against generated output, rather than reasoning from module sources" — and then read
+  the generated output of the *e2 project* instead of the build under test. The command that
+  settles this one is `grep -c MBEDTLS_PSA_CRYPTO_ACCEL_DRV_C compile_commands.json` in the build
+  directory.

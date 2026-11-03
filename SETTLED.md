@@ -6,9 +6,9 @@
 
 | | |
 |---|---|
-| Entries | **159** |
+| Entries | **160** |
 | Standing | **145** |
-| Superseded | **14** |
+| Superseded | **15** |
 | Standing but corrected on some point | **42** |
 | Standing, but the question they left open is closed | **7** |
 | Supersede lineages | **11** |
@@ -27,7 +27,7 @@ A later entry **supersedes** an earlier one: same question, newer answer. Citing
 | D052 → **D053** | `D053` | D053 supersedes D052 |
 | D075 → **D076** | `D076` | D076 supersedes D075 |
 | D079 → D082 → D085 → D090 → **D091** | `D091` | D085 supersedes D082; D090 supersedes D085; D091 supersedes D079, D082; D091 corrects D090 |
-| D098 → **D111** | `D111` | D098 corrects D097; D111 corrects D098, D099, D104 |
+| D098 → D111 → **D160** | `D160` | D098 corrects D097; D111 corrects D098, D099, D104; D160 supersedes D111 |
 | D102 → **D103** | `D103` | D103 supersedes D102 |
 | D107 → **D108** | `D108` | D108 supersedes D107 |
 | D132 → **D133** | `D133` | D132 corrects D094, D065, D120; D133 supersedes D132; D133 corrects D132 |
@@ -41,7 +41,7 @@ Nothing supersedes these. The title is the position. Where a later entry correct
 
 Accepted as written, with nothing later correcting or closing them - read the entry in [DECISIONS.md](DECISIONS.md) for the position:
 
-`D004` `D005` `D006` `D007` `D010` `D011` `D012` `D013` `D015` `D016` `D017` `D018` `D019` `D020` `D021` `D022` `D023` `D024` `D025` `D026` `D027` `D028` `D030` `D032` `D033` `D034` `D038` `D043` `D044` `D045` `D046` `D048` `D049` `D050` `D051` `D053` `D054` `D055` `D056` `D057` `D058` `D059` `D060` `D061` `D062` `D063` `D064` `D066` `D067` `D068` `D069` `D070` `D071` `D072` `D073` `D074` `D076` `D077` `D078` `D080` `D081` `D086` `D088` `D089` `D092` `D096` `D100` `D101` `D103` `D105` `D106` `D109` `D111` `D118` `D127` `D131` `D133` `D134` `D135` `D137` `D138` `D139` `D141` `D142` `D145` `D146` `D147` `D148` `D149` `D150` `D151` `D152` `D155` `D156` `D158` `D159`
+`D004` `D005` `D006` `D007` `D010` `D011` `D012` `D013` `D015` `D016` `D017` `D018` `D019` `D020` `D021` `D022` `D023` `D024` `D025` `D026` `D027` `D028` `D030` `D032` `D033` `D034` `D038` `D043` `D044` `D045` `D046` `D048` `D049` `D050` `D051` `D053` `D054` `D055` `D056` `D057` `D058` `D059` `D060` `D061` `D062` `D063` `D064` `D066` `D067` `D068` `D069` `D070` `D071` `D072` `D073` `D074` `D076` `D077` `D078` `D080` `D081` `D086` `D088` `D089` `D092` `D096` `D100` `D101` `D103` `D105` `D106` `D109` `D118` `D127` `D131` `D133` `D134` `D135` `D137` `D138` `D139` `D141` `D142` `D145` `D146` `D147` `D148` `D149` `D150` `D151` `D152` `D155` `D156` `D158` `D159` `D160`
 
 The rest carry a status, a correction or a closure:
 
@@ -69,8 +69,8 @@ The rest carry a status, a correction or a closure:
 | `D094` | 2026-10-06 | the RA6M4 brick: coalescing is proven, the killed field is not; [D093]'s attribution corrected | Accepted | `D132` (superseded by `D133`) | — |
 | `D095` | 2026-10-06 | RA8M2 passes the full regression on hardware; both live parts now proven under [D091] | Accepted | `D096` | — |
 | `D097` | 2026-10-08 | RA8M2 PSA Arch: storage clean, crypto has one real failure — RSIP-E50D cannot generate RSA-2048 keys | Accepted | `D098` (superseded by `D111`) | — |
-| `D099` | 2026-10-08 | closes [D097]'s gap: RA8M2 crypto is 62/1/1, and the sole delta from RA6M5 is test 216 | Accepted | `D111` | — |
-| `D104` | 2026-10-08 | first RA8M2 IAR run on silicon: PSA Arch crypto is identical to GCC, test for test | Accepted | `D111` | — |
+| `D099` | 2026-10-08 | closes [D097]'s gap: RA8M2 crypto is 62/1/1, and the sole delta from RA6M5 is test 216 | Accepted | `D111` (superseded by `D160`) | — |
+| `D104` | 2026-10-08 | first RA8M2 IAR run on silicon: PSA Arch crypto is identical to GCC, test for test | Accepted | `D111` (superseded by `D160`) | — |
 | `D108` | 2026-10-09 | supersedes [D107]'s fix: the real hook is `__dwrite`, because TF-M redirects `__write` | Accepted | `D110` | — |
 | `D110` | 2026-10-09 | corrects the framing of [D107]/[D108]: the root cause is the call route, not the buffering | Accepted | `D126` | — |
 | `D112` | 2026-10-12 | [D101]'s parity method cannot read the azone; one regenerate produced different TrustZone assignments per toolchain | Accepted | `D126` | — |
@@ -99,7 +99,7 @@ The rest carry a status, a correction or a closure:
 
 ---
 
-## Superseded (14)
+## Superseded (15)
 
 Kept for the reasoning. **Do not cite one of these without reading what replaced it** — in several cases the later entry reverses the earlier claim outright.
 
@@ -117,6 +117,7 @@ Kept for the reasoning. **Do not cite one of these without reading what replaced
 | `D098` | 2026-10-08 | refines [D097]: the RSA-2048 keygen failure is the PLAINTEXT path, and the config selects it | `D111` |
 | `D102` | 2026-10-08 | RA8M2 IAR: all six trees build, five launches generated; the ewarm staleness was already gone | `D103` |
 | `D107` | 2026-10-09 | BL2 is silent under IAR because DLIB buffers stdout; `rtt_stdout.c` now makes it unbuffered | `D108` (also corrected by `D110`) |
+| `D111` | 2026-10-09 | supersedes [D098]: there is no config switch for the RSA-2048 keygen gap; the guard is on the engine | `D160` |
 | `D132` | 2026-10-22 | the RA6M4 brick is a write to a reserved area; no field needs naming | `D133` |
 | `D143` | 2026-10-29 | the deliverable repository moves into the Renesas organisation; the scripts stop depending on its directory name; the rename waits on admin | `D155` |
 

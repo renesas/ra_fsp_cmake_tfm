@@ -39,10 +39,23 @@ These are turned off in the accelerator configuration for both engines
 | `PSA_WANT_ECC_SECP_R1_521` | RA6M5: SCE9 has no procedure. RA8M2: RSIP-E50D supports it; it is disabled by configuration and costs about 23 KB of secure code. To enable, delete the `#undef` in `rsip_e50d/crypto_accelerator_config.h` and re-run the PSA Arch crypto suite |
 | `PSA_WANT_ECC_MONTGOMERY_255` | as P-521: impossible on RA6M5, disabled by configuration on RA8M2 |
 
-**RSA-2048 key generation in plaintext format fails on RA8M2** (PSA Arch crypto test 216). FSP's
-`rsa_alt_process.c` permits it only on SCE7, SCE9 and RSIP-E51A, and no configuration changes
-that; `PSA_CRYPTO_CFG_RSA_FORMAT` is already `3`. Request a wrapped key for hardware key
-generation on RSIP-E50D. All other RSA-2048 operations work on both parts.
+**RSA-2048 key generation is unavailable on RA8M2** (PSA Arch crypto test 216). Both key
+formats are closed, for unrelated reasons:
+
+- Plaintext: FSP's `rsa_alt_process.c` permits plaintext RSA keygen only on SCE7, SCE9 and
+  RSIP-E51A. The guard is on `BSP_FEATURE_RSIP_*_SUPPORTED` - silicon, not configuration.
+- Wrapped: a wrapped key reaches the engine only under `MBEDTLS_PSA_CRYPTO_ACCEL_DRV_C`, and
+  nothing in this port defines it. FSP generates that macro into `ra_cfg/arm/mbedtls/config.h`,
+  which TF-M does not compile. `rsip_e50d_fsp_cfg.h` also holds every `PSA_CRYPTO_CFG_*_FORMAT`
+  at plaintext, so the wrapped entries of the engine lookup tables are not even built.
+
+A vendor-defined key type therefore returns `PSA_ERROR_NOT_SUPPORTED`. Enabling the wrapped path
+means defining that macro, setting the wrapped bit in the format macros and building FSP's
+vendor driver (`vendor.c`, `aes_vendor.c`); none of the three is done or tested here, and the
+settings have to move together.
+
+Importing a plaintext RSA-2048 key works, and every other RSA-2048 operation works on both
+parts.
 
 ### Untested
 

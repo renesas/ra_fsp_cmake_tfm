@@ -54,7 +54,7 @@ exercised (first exercised by the §1 L3 runs).
 
 | | What it is | Status |
 |---|---|---|
-| crypto 216, RA8M2 only | `psa_generate_key` check 4, RSA-2048, returns `-134` | genuine gap. **There is no config switch for it**: the guard is on the engine, not on a key-format setting ([D111], which supersedes the earlier reading). Fails identically under both toolchains ([D104]) |
+| crypto 216, RA8M2 only | `psa_generate_key` check 4, RSA-2048, returns `-134` | genuine gap. **There is no config switch for it**: the plaintext guard is on the engine, and the wrapped route needs `MBEDTLS_PSA_CRYPTO_ACCEL_DRV_C`, which this port does not define ([D160], superseding [D111]). Fails identically under both toolchains ([D104]) |
 | crypto 252, both parts | deterministic ECDSA, code `0x2d` | FSP does not support RFC 6979, by design ([D038]) |
 | storage 411, 412, 413, 415, 416, 417 | `psa_ps_create` / `psa_ps_set_extended`, code `0x2b` | optional PSA APIs TF-M does not implement. Test 414 passes by confirming they refuse ([D097]) |
 
