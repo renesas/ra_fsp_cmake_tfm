@@ -8908,3 +8908,159 @@ TF-M uprev can collide there, and a collision inside a vendor region would be si
 nothing in this configuration compiles those lines. Add it to
 [FSP_UPREV_CHECKLIST.md](FSP_UPREV_CHECKLIST.md): after a pack uprev, diff the overlaid
 `library/` against the generated tree and confirm the 13 regions are intact.
+
+---
+
+## D162 — the comment-only verifier passed vacuously: `git apply` inside a work tree applied nothing
+
+**Date:** 2026-11-03 · **Status:** Accepted · **Corrects:** the evidence line of [D159] · **Builds on:** [D146] · **Evidence:** the same tool, fixed, fails on five real code changes it had just passed; the three commits re-checked against their own parents
+
+### The defect
+
+`verify_comment_patch.py` (in `docs/General_tech_review/`, which does not ship) copies each
+patched file at `HEAD` into a scratch tree, applies the patch there, and compares code token
+streams. The scratch tree was created under `os.getcwd()`:
+
+```python
+base = os.environ.get("VCP_TMP") or os.path.join(os.getcwd(), "_vcp")
+```
+
+Every run was launched from inside one of the two repositories, so the scratch tree was inside
+a git work tree. **`git apply` run from a subdirectory of a work tree ignores patched paths
+that lie outside that subdirectory** - it does not error, it exits 0 having applied nothing.
+Each file was then compared with itself, every file printed `ok`, and the run printed PASS.
+
+So "PASS 105 files, 0 failing" for the comment rewrite, and the two 4- and 6-file wrapped-key
+runs, proved nothing at all.
+
+### What it should have caught, and now does
+
+Today's six review fixes include four genuine code changes: two `.page_size` initialisers and
+two `#error` strings. The old tool passed all twelve files in that diff. The fixed tool reports
+exactly those four and passes the other eight.
+
+Three changes, all in the scratch-tree handling:
+
+- the scratch tree defaults to the system temp directory, never the current directory;
+- `GIT_CEILING_DIRECTORIES` is set so repository discovery cannot walk up out of it;
+- **after applying, every file in the patch must differ from its `HEAD` copy.** A patch that
+  touches a file and leaves it byte-identical means nothing was applied, which is now exit 2
+  with the cause named, not a pass. That check is what makes the failure impossible to repeat
+  silently, independently of why the apply did nothing.
+
+`VCP_REV` was added so a commit can be checked after the fact against its own parent.
+
+### Re-verified
+
+| commit | files | result |
+|---|---|---|
+| `6be3bee54` the comment rewrite | 105 | PASS, 0 failing |
+| `67250325a` wrapped keys, first answer | 4 | PASS, 0 failing |
+| `891e2326b` wrapped keys, measured | 6 | PASS, 0 failing |
+
+[D159]'s **conclusion stands** - those commits are comment-only, and the `__LINE__` argument
+with it. What was wrong was the evidence, and it is now evidence.
+
+### A second thing this showed
+
+Comparing built images across commits cannot stand in for the token check. `tfm_s.bin` differs
+between two builds of unchanged code because the banner carries `git describe`:
+`Booting TF-M v2.2.0+gd3627c1ac` became `+g891e2326b`, nine bytes. `bl2.bin` also carries the
+build directory name, three bytes of `rev5` against `rev9`. Only the unsigned non-secure image
+came out byte-identical; the signed ones differ by the signature, which is not deterministic.
+
+### Method note
+
+[D158] added two checks after the pass-5 items on the grounds that a tag-balance count could
+not see a missing `</li>`. The same gap is here one level up: **a checker that cannot fail is
+worse than no checker**, because it is quoted as evidence. The question to ask of any new check
+is not whether it passes but whether it has ever failed on purpose. This one had not.
+
+---
+
+## D163 — the six review items answerable by measurement
+
+**Date:** 2026-11-03 · **Status:** Accepted · **Builds on:** [D032], [D159], [D162] · **Evidence:** the two GNUARM chains rebuilt today, their maps, `memory_regions.ld`, the FSP pack sources, and the generated `bsp_linker_info.h` of both secure projects
+
+Of the review's 20 open questions, six needed a measurement rather than a decision. Fourteen
+remain, and they ask whether code or a string is wrong.
+
+### 1. `r_sce` is not 8.9 KB in this port, it is 146 KB
+
+All three `fsp_sce.cmake` files said only the TRNG path is reachable from
+`mbedtls_psa_external_get_random()`, so `--gc-sections` drops the rest. That holds with
+`CRYPTO_HW_ACCELERATOR` **off**. With it on - the default - the ALT sources call `HW_SCE_*`
+directly for AES, GCM, CMAC, SHA-256, ECC and RSA, and most of the module links:
+
+| image | objects linked | flash | RAM |
+|---|---|---|---|
+| RA6M5 `tfm_s`, Debug | 115 | 146.1 KB (128,330 text + 21,284 rodata) | 6,148 B |
+| RA6M5 `bl2`, SHA-256 only | 20 | 9.5 KB | 128 B |
+| RA8M2 `tfm_s`, MinSizeRel | 118 | 105.7 KB (104,858 text + 3,380 rodata) | 136 B |
+| RA8M2 `bl2` | 16 | 7.3 KB | 128 B |
+
+[D032] is not wrong: its 8.9 KB is **the TRNG alone**, and BL2's 9.5 KB today is the same
+order. The comments took a TRNG-only figure and presented it as the module's cost in a secure
+image that has the accelerator on. RA8M2's file asked for a measurement on that part; it has
+one now, and the two parts are close on object count despite E50D's larger procedure set.
+
+### 2. The RA8M2 OFS gap does not contain the permanence word
+
+Three places warned that a coalesced `PT_LOAD` zero-fills the gaps "including the block-protect
+permanence word". The six groups BL2 places span `0x02c9f040..0x02c9f127` - 24 bytes placed,
+208 in gaps. From the solution's `memory_regions.ld`, what is in the span is **SAS at
+`0x02c9f074`** and 204 reserved bytes. What is outside it: `BPS_SEC 0x02c9f200`,
+`BPS 0x12c9f600`, and the OTP permanence words `PBPS_SEC 0x02e17700` / `PBPS 0x12e17780`. It
+was RA6M4's layout that put block protection in range, and [D133] holds that which word killed
+those boards is unestablished. The placement rule is unchanged; the named casualty was wrong.
+
+### 3. `R_MRAM_Open()` does not return `FSP_ERR_FCLK`
+
+Both `BSP_CFG_EARLY_INIT` `#error` strings said it does. `r_mram.c` never returns that code -
+it is an `fsp_common_api.h` enum (502, "FCLK must be >= 4 MHz") for the FCLK-checked flash
+drivers. The real path: `R_FSP_SystemClockHzGet(FSP_PRIV_CLOCK_CPUCLK)` returns
+`SystemCoreClock` (`bsp_common.h:411`), so with it zeroed `mram_init()` - which is `void`, with
+no error path - computes all five timeouts as 0 (`r_mram.c:1303`), and the first command that
+has to wait for MRDY returns `FSP_ERR_TIMEOUT` (`r_mram.c:1352`).
+
+### 4. `bsp_init_stub.c`'s evidence addresses are RA6M5's
+
+The RA8M2 copy cited `0x2000C578` and `0x20000E00..0x200015F8` with no label; RA6 SRAM is at
+`0x20000000` and RA8M2's at `0x22000000`. They are kept, because they are what the failure
+looked like, and now labelled as RA6M5's from before the alias. RA8M2's own placement is added
+from today's maps: `g_main_stack` and `Image$$ARM_LIB_STACK$$ZI$$Base` together at
+`0x22000760`, stack to `0x22001760`, `__StackSeal` at that limit; BL2's stack
+`0x22002ec0..0x220046c0`.
+
+### 5. The combined image: figures, and one that does not carry over
+
+`ns_app/CMakeLists.txt` described the overwrite without numbers. RA6M5: the file is `0xF0000`
+(`FLASH_AREA_0_SIZE 0x80000` + `FLASH_AREA_1_SIZE 0x70000`) and belongs at `0xA0000`; typing
+its size writes `0xF0000..0x1E0000`, which is the top 192 KB of the secure primary slot where
+the veneers sit, all 448 KB of the NS primary slot at `0x120000`, and the first 320 KB of the
+NS secondary at `0x190000`. **RA8M2 does not inherit that arithmetic**: its file is `0x70000`
+and belongs at `0x02068000`, and `0x70000` is not an MRAM address at all, because MRAM starts
+at `0x02000000`. The hazard there is any wrong address that is in MRAM.
+
+Both files' restore recipes also named macros that were never removed: `SECURE_IMAGE_OFFSET`
+and its three siblings are in both `flash_layout.h` files and the adjacency assert is in both
+`*_layout_checks.c`. Only `EXCLUDE_FROM_ALL` does the work.
+
+### 6. `page_size` is the write size - the only code change
+
+Both RA6 parts' code-flash `ARM_FLASH_INFO` carried `.page_size = 4` against
+`.program_unit = 128`. CMSIS defines the field as the programming page, which is what this
+file's own `DataFlashInfo` comment argues and what the port's other three entries do - RA8M2's
+code flash uses `TFM_HAL_FLASH_PROGRAM_UNIT`, all three data-flash entries use
+`TFM_HAL_DATA_FLASH_PROGRAM_UNIT`. 4 is the data-flash write size. Set to
+`TFM_HAL_CODE_FLASH_PROGRAM_UNIT` on both parts.
+
+Nothing in the build reads the field: no caller in BL2, the SPM, ITS/PS or MCUboot looks at
+`page_size`. The images bear that out - **only BL2 changed**, by the one word `4 -> 128`
+(`bl2.bin` offset `0xD498`), because `--gc-sections` drops the code-flash struct from `tfm_s`
+entirely: `arm-none-eabi-nm` shows `DataFlashInfo` there and no `FlashInfo`. BL2 is the only
+image that writes code flash, so it is the only one that could ever have used it.
+
+Both chains rebuilt: RA6M5 Debug into `rev9`, RA8M2 MinSizeRel into `rev11`, three images each,
+OFS guard PASS on both parts. RA6E1 is reference-only and is not built by the release scripts,
+so its two edits are unverified by a build.
