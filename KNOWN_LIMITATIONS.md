@@ -49,10 +49,13 @@ formats are closed, for unrelated reasons:
   which TF-M does not compile. `rsip_e50d_fsp_cfg.h` also holds every `PSA_CRYPTO_CFG_*_FORMAT`
   at plaintext, so the wrapped entries of the engine lookup tables are not even built.
 
-A vendor-defined key type therefore returns `PSA_ERROR_NOT_SUPPORTED`. Enabling the wrapped path
-means defining that macro, setting the wrapped bit in the format macros and building FSP's
-vendor driver (`vendor.c`, `aes_vendor.c`); none of the three is done or tested here, and the
-settings have to move together.
+A vendor-defined key type therefore returns `PSA_ERROR_NOT_SUPPORTED`. Enabling the wrapped
+path takes three changes, and they have to move together: define the macro, set the wrapped bit
+in the format macros, and build the vendor driver - `vendor.c` for RSA key creation,
+`aes_vendor.c` for symmetric, `asymmetric_vendor.c` for ECC. Nothing else has to be replaced:
+the PSA core this port compiles is already FSP's patched `library/`, not upstream's, so the
+deviations the vendor driver depends on are present (D161). None of the three is done or tested
+here.
 
 Importing a plaintext RSA-2048 key works, and every other RSA-2048 operation works on both
 parts.
