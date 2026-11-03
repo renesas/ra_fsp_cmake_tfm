@@ -86,7 +86,7 @@ psa_interface (INTERFACE)               interface/CMakeLists.txt:29
 platform_s                              platform/CMakeLists.txt:95
   +-- PUBLIC   platform_common_interface, platform_region_defs,
   |            tfm_fih_headers, cmsis, cmsis_stack_override
-  +-- PUBLIC   fsp_bsp_s, fsp_flash_s, fsp_sce_s, fsp_agt_s   <-- port, :385
+  +-- PUBLIC   fsp_bsp_s, fsp_flash_s, fsp_sce_s, fsp_agt_s   <-- port, :354
   +-- PRIVATE  tfm_config, tfm_spm_defs, psa_crypto_library_config
   +-- PRIVATE  tfm_sprt    ONLY if PLATFORM_DEFAULT_ATTEST_HAL  (:109)
 
@@ -96,7 +96,7 @@ bl2 (exe)                               bl2/CMakeLists.txt:147
   +-- PUBLIC   bl2_crypto
 
 platform_bl2
-  +-- PUBLIC   fsp_bsp_bl2, fsp_flash_bl2 (+ fsp_sce_bl2)      <-- port, :696
+  +-- PUBLIC   fsp_bsp_bl2, fsp_flash_bl2 (+ fsp_sce_bl2)      <-- port, :601
 ```
 
 - `bl2` does not link `platform_bl2`. The only route is `bl2 -> bootutil -> platform_bl2`,
@@ -112,13 +112,13 @@ platform_bl2
 
 | Target | ra6m5 | ra8m2 | Sources added |
 |---|---|---|---|
-| `platform_s` | 387 | 537 | Unconditional: `target_cfg.c`, `tfm_hal_platform.c`, `tfm_peripherals_def.c`, `attest_hal.c`, `cmsis_drivers/Driver_Flash.c`, `sce_trng.c`, `ra_sce_init.c`, `<part>_layout_checks.c`. Under FLIH/SLIH: `tfm_hal_nvic.c`, `tfm_timer0_irq.c` (`plat_test.c` stays in `tfm_sprt`). RTT off: `Driver_USART.c` |
-| `tfm_sprt` | 453 | 595 | `plat_test.c` under FLIH/SLIH, with `platform_s`'s include list scoped to that one file, because `tfm_sprt` links into every partition |
-| `tfm_spm` | 517 | 648 | `ext/common/tfm_hal_isolation_v8m.c` — the upstream file. **Do not move it back to `platform_s`**; see §6 |
-| `tfm_s` | 607 | 724 | `startup_<part>.c` |
-| `platform_bl2` | 704 | 821 | `target_cfg.c`, `tfm_hal_platform.c` (for `__STACK_SEAL`), `cmsis_drivers/Driver_Flash.c`, plus RTT or USART stdout. Built with `<PART>_BUILDING_BL2` and no `_RA_TZ_`: BL2 is a flat build |
-| `bl2` | 728 | 843 | `startup_<part>.c`, `bl2_option_setting.c` (the OFS emitter). `bl2_boot_hal.c`: under `CRYPTO_HW_ACCELERATOR` on ra6m5; unconditional on ra8m2, where it enables the SAU. `ra_sce_init.c`: under the accelerator on both |
-| `tfm_ns` | 1065 | 1204 | Only under `<PART>_NS_IN_SPE_BUILD` (OFF): `rtt/SEGGER_RTT.c`, `rtt/rtt_ns_init.c` |
+| `platform_s` | 356 | 496 | Unconditional: `target_cfg.c`, `tfm_hal_platform.c`, `tfm_peripherals_def.c`, `attest_hal.c`, `cmsis_drivers/Driver_Flash.c`, `sce_trng.c`, `ra_sce_init.c`, `<part>_layout_checks.c`. Under FLIH/SLIH: `tfm_hal_nvic.c`, `tfm_timer0_irq.c` (`plat_test.c` stays in `tfm_sprt`). RTT off: `Driver_USART.c` |
+| `tfm_sprt` | 409 | 546 | `plat_test.c` under FLIH/SLIH, with `platform_s`'s include list scoped to that one file, because `tfm_sprt` links into every partition |
+| `tfm_spm` | 461 | 589 | `ext/common/tfm_hal_isolation_v8m.c` — the upstream file. **Do not move it back to `platform_s`**; see §6 |
+| `tfm_s` | 516 | 640 | `startup_<part>.c` |
+| `platform_bl2` | 609 | 733 | `target_cfg.c`, `tfm_hal_platform.c` (for `__STACK_SEAL`), `cmsis_drivers/Driver_Flash.c`, plus RTT or USART stdout. Built with `<PART>_BUILDING_BL2` and no `_RA_TZ_`: BL2 is a flat build |
+| `bl2` | 632 | 755 | `startup_<part>.c`, `bl2_option_setting.c` (the OFS emitter). `bl2_boot_hal.c`: under `CRYPTO_HW_ACCELERATOR` on ra6m5; unconditional on ra8m2, where it enables the SAU. `ra_sce_init.c`: under the accelerator on both |
+| `tfm_ns` | 934 | 1081 | Only under `<PART>_NS_IN_SPE_BUILD` (OFF): `rtt/SEGGER_RTT.c`, `rtt/rtt_ns_init.c` |
 
 The default build has no `tfm_ns` target in the SPE project; `<PART>_NS_IN_SPE_BUILD` (OFF)
 exists only for boot bisection.
@@ -130,14 +130,14 @@ a registry, so modules are opted into by name rather than globbed off disk. Anyt
 project that no module claims is reported rather than silently dropped.
 
 ```
-FSP_MODULES_S   = bsp flash sce agt              :234
-FSP_MODULES_BL2 = bsp flash (+ sce if CRYPTO_HW_ACCELERATOR)   :238, :242
-FSP_MODULE_DIRS_bsp   = bsp r_ioport             :247
+FSP_MODULES_S   = bsp flash sce agt              :206
+FSP_MODULES_BL2 = bsp flash (+ sce if CRYPTO_HW_ACCELERATOR)   :210, :214
+FSP_MODULE_DIRS_bsp   = bsp r_ioport             :219
                 _flash = r_flash_hp  _sce = r_sce  _agt = r_agt
           |
           v
-fsp_add_modules(role, dir, includes, out_targets)         :269
-          |                     called at :384 (s) and :695 (bl2)
+fsp_add_modules(role, dir, includes, out_targets)         :242
+          |                     called at :353 (s) and :600 (bl2)
           +-- include() cmake/modules/fsp_module_common.cmake   once
           |      add_library(fsp_<name>_<role> STATIC)      common:33
           +-- include() cmake/modules/fsp_<name>.cmake       per name
@@ -145,7 +145,7 @@ fsp_add_modules(role, dir, includes, out_targets)         :269
           |
           +-- glob ra/fsp/src/* ; for each directory:
                  unclaimed AND not in FSP_MODULES_NEVER_BUILT
-                   -> message(WARNING) "it is NOT in the image"      :293
+                   -> message(WARNING) "it is NOT in the image"      :266
 
 the module libraries are not a flat set:
 
@@ -169,9 +169,9 @@ the module libraries are not a flat set:
 
 | Step | Line | Does what |
 |---|---|---|
-| orphan-section check | 837 | Fails on any section the linker script did not place, against a short allowlist |
-| `check_ofs.py` | 915 | Fails if a `PT_LOAD` in the linked ELF coalesces the option-setting words; the only place the mistake is visible ([DESIGN.md](DESIGN.md) §8.4) |
-| `--emit-safe-bin` | 958 | Re-emits the flat binary address-driven, because `objcopy -O binary` zero-fills the gaps and can lock the part. Building `bl2_bin` alone still writes the unsafe image ([KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) §4) |
+| orphan-section check | 737 | Fails on any section the linker script did not place, against a short allowlist |
+| `check_ofs.py` | 805 | Fails if a `PT_LOAD` in the linked ELF coalesces the option-setting words; the only place the mistake is visible ([DESIGN.md](DESIGN.md) §8.4) |
+| `--emit-safe-bin` | 844 | Re-emits the flat binary address-driven, because `objcopy -O binary` zero-fills the gaps and can lock the part. Building `bl2_bin` alone still writes the unsafe image ([KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) §4) |
 | `imgtool` | — | Signs `tfm_s` and `tfm_ns` into their slots, using the layouts installed under `api_ns/image_signing/`. Slot overflow fails here, after a clean link |
 
 ## 6. Why the isolation HAL's target is load-bearing

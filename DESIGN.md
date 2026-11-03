@@ -76,7 +76,7 @@ image layout still comes from the solution: `FLASH_AREA_*_OFFSET/SIZE` derive fr
 
 ## 6. Crypto
 - Hardware crypto is in place on both parts. `CRYPTO_HW_ACCELERATOR` is ON
-  (`ra6m5/config.cmake:127`, `ra8m2/config.cmake:150`), with `CRYPTO_HW_ACCELERATOR_TYPE`
+  (`ra6m5/config.cmake:116`, `ra8m2/config.cmake:132`), with `CRYPTO_HW_ACCELERATOR_TYPE`
   `renesas/sce9` on RA6M5 and `renesas/rsip_e50d` on RA8M2. BL2 hashes on the engine too.
 - Crypto is built from FSP's Mbed TLS overlay (`fsp_mbedtls.cmake` sets `MBEDCRYPTO_PATH`), with
   the ciphers reached through FSP's `*_ALT` macros. CCM stays in software

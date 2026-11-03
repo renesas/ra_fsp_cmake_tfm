@@ -119,10 +119,10 @@ between them.</p>
   <li><code>"type": "APPLICATION-ROT"</code> — unprivileged from isolation 2 (§3.3).</li>
   <li><code>mmio_regions</code> names <code>TFM_PERIPHERAL_TIMER0</code>. <span class="tag port">This port</span>
     defines that name as <code>&amp;tfm_peripheral_timer0</code>, the AGT0 range <code>0x400E8000–0x400E80FF</code>
-    (<code>ra6m5/tfm_peripherals_def.c:35-40</code>, <code>.h:62</code>), and lists it in the allow-list
+    (<code>ra6m5/tfm_peripherals_def.c:34-39</code>, <code>.h:62</code>), and lists it in the allow-list
     <code>partition_named_mmio_list[]</code> (<code>.c:47-50</code>). It becomes MPU region idx 5 at isolation 2.</li>
   <li><code>irqs</code> names source <code>TFM_TIMER0_IRQ</code>. The manifest tool derives an init hook named
-    <code>tfm_timer0_irq_init</code>, which the port supplies (<code>ra6m5/tfm_timer0_irq.c:94-97</code>).</li>
+    <code>tfm_timer0_irq_init</code>, which the port supplies (<code>ra6m5/tfm_timer0_irq.c:89-92</code>).</li>
   <li><code>"model": "dual"</code> — the partition supports both the IPC (thread) and SFN (function) models, so the
     same test runs under either backend.</li>
 </ul>
@@ -226,7 +226,7 @@ and calls its function directly on the caller's stack (§3.5).</p>
     <code>tfm_hal_activate_boundary()</code> returns before touching the MPU for a privileged partition
     (<code>:575-578</code>).</li>
 </ul>
-<p><span class="tag port">This port</span> ships isolation 1 with SFN (<code>ra6m5/config.cmake:169-170</code>); the PSA Arch builds use 3 with IPC. Every level has been run on both parts and toolchains; for the matrix and its caveats see <a href="ref/TEST_RESULTS.html">TEST_RESULTS.md</a>.</p>
+<p><span class="tag port">This port</span> ships isolation 1 with SFN (<code>ra6m5/config.cmake:149-150</code>); the PSA Arch builds use 3 with IPC. Every level has been run on both parts and toolchains; for the matrix and its caveats see <a href="ref/TEST_RESULTS.html">TEST_RESULTS.md</a>.</p>
 
 <h3>What each level costs — measured</h3>
 <div class="table-wrap"><table>
@@ -279,7 +279,7 @@ where <span class="tag port">this port</span> dumps the MPU (Part 1 §1.4).</p>
 <tr><td>A <code>psa_call</code> is</td><td>a function call into the service, on the caller's stack</td><td>a message to another thread, delivered by a PendSV context switch</td></tr>
 <tr><td>Isolation levels</td><td>1 only</td><td>1, 2, 3</td></tr>
 <tr><td>Cost (RA6M5)</td><td>baseline</td><td>+4,606 B text, +13,092 B bss</td></tr>
-<tr><td>This port</td><td>default (<code>config.cmake:170</code>)</td><td>PSA Arch and isolation ≥ 2 builds</td></tr>
+<tr><td>This port</td><td>default (<code>config.cmake:150</code>)</td><td>PSA Arch and isolation ≥ 2 builds</td></tr>
 </table></div>
 <p><span class="tag tfm">TF-M</span> Asking for isolation 2 or 3 selects the IPC configuration whatever backend string is passed (<code>config/set_config.cmake:35-38</code>).</p>
 <p>The IPC backend also decides, per partition, how that partition calls into the SPM
@@ -354,9 +354,9 @@ an Application-RoT developer gets the permissions that developer's partition has
 
     spm_handle_interrupt(timer0_irq.p_pt, timer0_irq.p_ildi);
 }</code></pre>
-<p class="src"><code>ra6m5/tfm_timer0_irq.c:56-91</code>. The comment at <code>:58-85</code> records the measurement and
+<p class="src"><code>ra6m5/tfm_timer0_irq.c:52-86</code>. The comment at <code>:58-85</code> records the measurement and
 why the ICU clear must precede the NVIC clear.</p>
-<div class="warn"><p>In <code>tfm_timer0_irq.c:62</code>, "TF-M runs THIS handler in THREAD mode" means the partition's FLIH handler, not the vector entry, which runs in Handler mode.</p></div>
+<div class="warn"><p>In <code>tfm_timer0_irq.c:66-68</code>, "runs the handler in Thread mode" means the partition's FLIH handler, not the vector entry, which runs in Handler mode.</p></div>
 
 <!-- ============================================================ -->
 <h2 id="hal">3.7 The isolation HAL, walked</h2>
@@ -365,7 +365,7 @@ why the ICU clear must precede the NVIC clear.</p>
 <code>tfm_hal_post_partition_init_hook()</code> (the port's MPU dump, called from <code>spm_ipc.c:440</code>) and
 <code>tfm_hal_verify_static_boundaries()</code> (FIH profiles only, <code>main.c:42</code>). Every Armv8-M platform without special hardware — including both RA ports — uses the
 shared implementation in <code>platform/ext/common/tfm_hal_isolation_v8m.c</code>, compiled into
-<code>tfm_spm</code> (<code>ra6m5/CMakeLists.txt:517-520</code>, <code>ra8m2/CMakeLists.txt:648-651</code>).</p>
+<code>tfm_spm</code> (<code>ra6m5/CMakeLists.txt:461-464</code>, <code>ra8m2/CMakeLists.txt:589-592</code>).</p>
 <div class="table-wrap"><table>
 <tr><th>Function</th><th>Called</th><th>Does</th></tr>
 <tr><td><code>tfm_hal_set_up_static_boundaries()</code></td><td>once, at boot</td><td>SAU/MPC/PPC hooks; programs the static MPU table; enables the MPU</td></tr>
@@ -437,7 +437,7 @@ shared implementation in <code>platform/ext/common/tfm_hal_isolation_v8m.c</code
   <rect x="330" y="360" width="14" height="14" class="unpriv"/><text x="350" y="372" class="t-sm">MPU: unprivileged allowed</text>
   <rect x="520" y="360" width="14" height="14" class="priv"/><text x="540" y="372" class="t-sm">MPU: privileged only</text>
   <text x="10" y="400" class="t-sm">Flash layout: RA6M5_SOLUTION.md. MPU boundaries: D113, isolation 2. The boot record is the 0x400 bytes BL2 hands to TF-M</text>
-  <text x="10" y="416" class="t-sm">(BOOT_TFM_SHARED_DATA_BASE = S_DATA_START, region_defs.h:227-228). RAM code start computed from region_defs.h:101-107:</text>
+  <text x="10" y="416" class="t-sm">(BOOT_TFM_SHARED_DATA_BASE = S_DATA_START, region_defs.h:222-223). RAM code start computed from region_defs.h:98-104:</text>
   <text x="10" y="432" class="t-sm">S_DATA_START + (0x3FC00 − 0xA00) = 0x2003F200 — holds the RAM-resident flash P/E routines.</text>
   <text x="10" y="452" class="t-sm t-muted">Not to scale. The NSC strips are 2 KB (flash) and 1 KB (RAM).</text>
 </svg>
@@ -519,11 +519,11 @@ partitions (they declare <code>irqs</code> and use <code>psa_irq_enable()</code>
 interrupt controller. They disagree at <code>_Open()</code> and nowhere else.</p>
 <p><span class="tag port">This port</span> splits the driver's lifetime by privilege:</p>
 <ul>
-  <li><code>_Open()</code> in the privileged IRQ init hook (<code>ra6m5/tfm_timer0_irq.c:120-140</code>). It re-enables
+  <li><code>_Open()</code> in the privileged IRQ init hook (<code>ra6m5/tfm_timer0_irq.c:114-128</code>). It re-enables
     the IRQ in the NVIC, undoing FF-M's "arrives disabled" rule, so the port disables it again afterwards
     (<code>:142-150</code>).</li>
   <li>Operational calls from the partition, touching only the peripheral's registers. The test fixture uses bare
-    <code>AGTCR</code> writes because it has no control block of its own (<code>ra6m5/plat_test.c:105-179</code>).</li>
+    <code>AGTCR</code> writes because it has no control block of its own (<code>ra6m5/plat_test.c:92-148</code>).</li>
   <li>Interrupt enable and disable through <code>psa_irq_enable()</code>/<code>psa_irq_disable()</code>.</li>
 </ul>
 <p>Or avoid the whole question: put the peripheral in a <strong>PSA RoT</strong> partition, which is privileged at every

@@ -8735,3 +8735,57 @@ and no launch carries `e2lite.setTZBoundaries` true, so the generator no longer 
 "Provisional — builds; not yet run on silicon" with nothing closing them, months after the
 RA6M5 SCE9 crypto run that settled them. Rule 7 governs: the metadata line is an index and may
 be corrected in place, the entry prose is untouched, and this entry states the change.
+
+---
+
+## D159 — the port's code comments are rewritten to the documentation standard, and the images cannot have changed
+
+**Date:** 2026-11-02 · **Status:** Accepted · **Builds on:** [D146], [D158] · **Evidence:** code with comments removed is token-for-token identical in all 105 files; both GNUARM chains rebuilt from the patched trees with the OFS guard passing; all four checkers plus the 74 citations
+
+**Context.** The documentation standard governed prose only. The port's own comments under
+`platform/ext` were written over a year of work and carried what the documents had already been
+cleaned of: dated narration, shouted all-caps, the same explanation repeated in both parts, and
+claims the code had since outgrown. Comment words fall 73,065 → 60,738, history phrases 109 →
+7, and all-caps emphasis 143 words → none.
+
+**93 comments contradicted the code.** The RA8M2 clock comment gave 200 MHz where
+`bsp_clock_cfg.h` gives 1 GHz. Both `plat_test.c` banners and both `fsp_agt.cmake` files
+described FSP `R_AGT_*` calls the file does not make. `attest_hal.c` sourced the boot seed from
+shared memory where the code reads OTP. One comment cited a file that does not exist. Each
+correction carries its evidence in `comment_wrong_fixed.csv`.
+
+**Why the images cannot change.** Two facts together, not the token comparison alone: no file
+the patch touches uses `__LINE__`, and the only `__LINE__` in the compiled set is in
+`secure_fw/spm/include/private/assert.h`, which the patch does not touch. Shorter comments move
+code lines, so without that second fact a line-number macro would have changed the binary.
+Both GNUARM chains were rebuilt from the patched trees anyway — RA6M5 Debug, RA8M2 MinSizeRel,
+three images each, OFS brick guard PASS on both parts. **IAR is not installed on this machine**,
+so the IAR chains are unverified.
+
+**Nine of the review's 34 questions were answerable here** — five citations and four
+measurements. Both `config.cmake` files cited "D125 section 4" and "D126 section 4" for the
+GNUARM-and-IAR-only guard; neither section is about toolchains and the guard is R116 in [D136].
+Both `check_orphans.cmake` files pointed at a `*_SOLUTION.md` that never mentioned
+`.ram_from_flash`; no shipped document does, and the nearest fact is CONFIGURATION §7's
+`S_RAM_CODE_SIZE` row. Four citations of [D029], the open-defect entry, now read [D048], which
+closes it.
+
+**What the four measurements settled.** The two packs' `rm_psa_crypto` sources are not "33 of
+35" byte-identical but all 35, and the 17 `inc/` headers with them. RA6M5's `config.cmake`
+claimed it takes TF-M's generated `mcuboot_config.h` "unlike RA8M2"; there is no such
+asymmetry, because both parts add FSP's `mcuboot_config` directory from the same lines of
+`fsp_bsp.cmake` and FSP's `MCUBOOT_SHARED_DATA_BASE`/`SIZE` sit inside TF-M's region on both -
+0x20000000 / 0x380 inside `S_DATA_START` 0x20000000 size 0x400, against RA8M2's 0x22000000 /
+0x380. The FLIH/SLIH exclusion is tf-m-tests' own, at `tests_reg/test/config/check_config.cmake`
+line 34 in the pinned `e0a433c`, so it is not part-specific. `BSP_FEATURE_TZ_HAS_DLM` is 1 on
+both parts, so the RA8M2-only RDPM contrast was wrong before the rewrite dropped it.
+
+The other 22 questions ask whether code or a string is wrong, and nothing was changed where
+that was the question.
+
+**A licence gap the review did not look for.** 18 of the 179 files this port adds under
+`platform/ext` are its own work and carry no `SPDX-License-Identifier`: the fourteen
+`cmake/modules/fsp_*.cmake`, `common/check_ofs.py` and the three `*_bl2.ld` scripts. Adding a
+header moves every line below it, so it belongs in one change with `check_arch_lines.py` and
+the documents citing those files. `ra_fsp_cmake_tfm` still has no root `LICENSE`; drafts of it
+and of a third-party notice are in `docs/General_tech_review/`, which does not ship.

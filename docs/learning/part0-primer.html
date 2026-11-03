@@ -260,15 +260,15 @@ const VECTOR_TABLE_Type __VECTOR_TABLE[RA6M5_VECTOR_TABLE_ENTRIES] __VECTOR_TABL
     ...
     [16 + 0] = TFM_TIMER0_IRQ_Handler,
 };</code></pre>
-<p class="src"><code>ra6m5/startup_ra6m5.c:115-155</code></p>
+<p class="src"><code>ra6m5/startup_ra6m5.c:111-148</code></p>
 <ul>
   <li><span class="tag ra">RA</span> 112 entries = 16 architectural exceptions + 96 interrupt slots. The 96 is the
     RA6M5's ICU slot count (<code>BSP_VECTOR_TABLE_MAX_ENTRIES (112U)</code>, quoted at
-    <code>startup_ra6m5.c:105-107</code>).</li>
+    <code>startup_ra6m5.c:103-105</code>).</li>
   <li><span class="tag port">This port</span> Every interrupt slot defaults to <code>Default_Handler</code>, a
     <code>while(1)</code>. The one interrupt the port services, the AGT0 timer, is overridden by a later designated
     initializer. In C, when an index is initialized twice, the last initializer wins, so the order
-    of these two lines is load-bearing (comment at <code>startup_ra6m5.c:139-153</code>).</li>
+    of these two lines is load-bearing (comment at <code>startup_ra6m5.c:135-146</code>).</li>
 </ul>
 <p>The reset handler itself:</p>
 <pre><code>__NO_RETURN void Reset_Handler(void)
@@ -285,7 +285,7 @@ const VECTOR_TABLE_Type __VECTOR_TABLE[RA6M5_VECTOR_TABLE_ENTRIES] __VECTOR_TABL
     SystemInit();                             /* CMSIS System Initialization */
     __PROGRAM_START();                        /* Enter PreMain (C library entry point) */
 }</code></pre>
-<p class="src"><code>ra6m5/startup_ra6m5.c:164-181</code></p>
+<p class="src"><code>ra6m5/startup_ra6m5.c:157-174</code></p>
 <ul>
 <ul><li><code>SystemInit()</code> (FSP) sets clocks, TrustZone attribution and interrupt routing; <code>__PROGRAM_START()</code> then copies <code>.data</code> and zeroes <code>.bss</code>.</li><li><span class="tag port">This port</span> BL2 boots from <code>0x00000000</code> and jumps to the secure image, whose <code>SystemInit()</code> rewrites <code>VTOR</code>.</li></ul>
 </ul>
@@ -331,7 +331,7 @@ has a number, which is its index into the vector table.</p>
 <div class="table-wrap"><table>
 <tr><th>Exception</th><th>Level</th><th>Register value</th><th>Source</th></tr>
 <tr><td>SVCall, MemManage, BusFault, SecureFault</td><td>0</td><td><code>0x00</code></td><td><code>secure_fw/spm/include/tfm_arch.h:39-43</code>, applied at <code>tfm_arch_v8m_main.c:241-245</code></td></tr>
-<tr><td>Secure test timer (AGT0)</td><td><code>DEFAULT_IRQ_PRIORITY</code> = <code>1 &lt;&lt; (4−2)</code> = 4</td><td><code>0x40</code></td><td><code>ra6m5/tfm_peripherals_def.h:20</code>, applied at <code>ra6m5/tfm_timer0_irq.c:116</code></td></tr>
+<tr><td>Secure test timer (AGT0)</td><td><code>DEFAULT_IRQ_PRIORITY</code> = <code>1 &lt;&lt; (4−2)</code> = 4</td><td><code>0x40</code></td><td><code>ra6m5/tfm_peripherals_def.h:20</code>, applied at <code>ra6m5/tfm_timer0_irq.c:110</code></td></tr>
 <tr><td>PendSV</td><td><code>(1 &lt;&lt; (4−1)) − 1</code> = 7</td><td><code>0x70</code></td><td><code>tfm_arch.h:69</code></td></tr>
 </table></div>
 <div class="fwd">Why PendSV is 0x70, "just below 0x80", only makes sense once you know that TrustZone can confine
@@ -427,7 +427,7 @@ the offsets within it are architectural.</p>
   <li><span class="tag ra">RA</span> <code>IELSR</code> is programmed once at boot by FSP's
     <code>bsp_irq_cfg()</code> from a table the e2 configurator generates, <code>g_interrupt_event_link_select[]</code>
     in <code>ra_gen/vector_data.c</code>. Slots are assigned densely in the order interrupts were added to the
-    project, so adding one earlier interrupt renumbers the rest (<code>ra6m5/tfm_peripherals_def.h:51-58</code>).</li>
+    project, so adding one earlier interrupt renumbers the rest (<code>ra6m5/plat_test.c:41-43</code>).</li>
   <li><span class="tag ra">RA</span> The ICU latch <code>IELSR.IR</code> holds the request until software clears it.
     Without the clear "the interrupt fires exactly once" (<a href="ref/DECISIONS.html#d069">D069</a>).</li>
 </ul>

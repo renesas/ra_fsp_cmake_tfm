@@ -82,7 +82,7 @@ don't fork</strong> (<a href="ref/DESIGN.html#s1">DESIGN.md</a> §1). The TF-M b
 through <code>FSP_BL2_APP_DIR</code>, <code>FSP_S_APP_DIR</code> and <code>FSP_NS_APP_DIR</code>.</p>
 <div class="table-wrap"><table>
 <tr><th>Comes from the e2 project</th><th>Consumed by</th><th>Part</th></tr>
-<tr><td><code>Debug/bsp_linker_info.h</code>: <code>BSP_PARTITION_*</code> start/size for every partition</td><td><code>flash_layout.h</code>, <code>region_defs.h</code> (e.g. <code>S_CODE_START (BSP_PARTITION_FLASH_CPU0_S_START)</code>, <code>ra6m5/region_defs.h:57</code>)</td><td>3</td></tr>
+<tr><td><code>Debug/bsp_linker_info.h</code>: <code>BSP_PARTITION_*</code> start/size for every partition</td><td><code>flash_layout.h</code>, <code>region_defs.h</code> (e.g. <code>S_CODE_START (BSP_PARTITION_FLASH_CPU0_S_START)</code>, <code>ra6m5/region_defs.h:55</code>)</td><td>3</td></tr>
 <tr><td><code>BSP_CFG_OPTION_SETTING_*</code> (bootloader project only)</td><td><code>bl2_option_setting.c</code></td><td>4</td></tr>
 <tr><td>Clock tree, <code>SystemInit()</code></td><td>both TF-M-started images</td><td>0</td></tr>
 <tr><td><code>ra_gen/vector_data.c</code>: event-link table</td><td>FSP's <code>bsp_irq_cfg()</code> → IELSR, ITNS, ICUSARG</td><td>2</td></tr>
@@ -141,7 +141,7 @@ size is in <a href="ref/RA6M5_SOLUTION.html">RA6M5_SOLUTION.md</a>, which owns t
 </ul>
 <h3>Measured boot is verified from RAM, not from a test suite</h3>
 <p>BL2 writes a boot record into the first <code>0x400</code> bytes of secure RAM (<code>BOOT_TFM_SHARED_DATA_BASE =
-S_DATA_START</code>, <code>ra6m5/region_defs.h:227-228</code>). The attestation suite passes even when that record is
+S_DATA_START</code>, <code>ra6m5/region_defs.h:222-223</code>). The attestation suite passes even when that record is
 empty — the token then carries <code>IAT_NO_SW_COMPONENTS</code>. Verify by reading the record and matching both measurements to the images' SHA-256 TLVs.</p>
 
 <!-- ============================================================ -->

@@ -41,7 +41,7 @@ Three separate mechanisms are easy to confuse here:
 
 | Mechanism | Where | Effect |
 |---|---|---|
-| `FSP_MODULES_S` / `_BL2` | `ra6m5/CMakeLists.txt:234`, `:238` | the only thing that builds FSP sources for the secure and BL2 images |
+| `FSP_MODULES_S` / `_BL2` | `ra6m5/CMakeLists.txt:206`, `:238` | the only thing that builds FSP sources for the secure and BL2 images |
 | `FSP_MODULES_NEVER_BUILT` | `:266` | suppresses the §5 unclaimed-directory warning; excludes no source |
 | `FSP_EXCLUDED_MODULES` | `:112`, used by `fsp_collect_sources()` at `:1023` | **reaches nothing in a normal build.** Its only caller is guarded on `<PART>_NS_IN_SPE_BUILD`, which is `OFF` by default |
 

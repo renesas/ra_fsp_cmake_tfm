@@ -140,7 +140,7 @@ isolation 1, where every partition is privileged, it is never called on a switch
     (<code>:86-89</code>).</li>
   <li><span class="tag port">This port</span> The MSP stack size must equal
     <code>BSP_CFG_STACK_MAIN_BYTES + STACKSEAL_SIZE</code>; <code>S_MSP_STACK_SIZE</code> is <code>0x1008</code>
-    on RA6M5 (<code>ra6m5/region_defs.h:255</code>) and the equality is asserted at build time
+    on RA6M5 (<code>ra6m5/region_defs.h:242</code>) and the equality is asserted at build time
     (<a href="ref/CONFIGURATION.html#s7">CONFIGURATION.md</a> §7).</li>
 </ul>
 
@@ -185,7 +185,7 @@ programs.</p>
 
 <h3>A real region, encoded by hand</h3>
 <p>The AGT0 timer's registers occupy <code>0x400E8000–0x400E80FF</code>
-(<code>ra6m5/tfm_peripherals_def.c:35-40</code>). At isolation 2 TF-M programs an unprivileged, read-write,
+(<code>ra6m5/tfm_peripherals_def.c:34-39</code>). At isolation 2 TF-M programs an unprivileged, read-write,
 execute-never, device-memory region for it:</p>
 <pre><code>            local_mpu_region.RBAR = ARM_MPU_RBAR(plat_data_ptr-&gt;periph_start,
                                                  ARM_MPU_SH_NON,
@@ -213,7 +213,7 @@ execute-never, device-memory region for it:</p>
 <h3 id="mpu-layout">The region budget, measured</h3>
 <p>The number of regions is a property of the silicon. TF-M checks it at run time
 (<code>tfm_hal_isolation_v8m.c:286-293</code>) and panics if the static table does not fit, so a successful boot only
-proves "enough", never "how many". <a href="ref/DECISIONS.html#d113">D113</a> added a dump (<code>ra6m5/tfm_hal_platform.c:99-194</code>) and read it:</p>
+proves "enough", never "how many". <a href="ref/DECISIONS.html#d113">D113</a> added a dump (<code>ra6m5/tfm_hal_platform.c:86-170</code>) and read it:</p>
 <pre><code>[MPU] regions in hardware: 8        &lt;- read from MPU-&gt;TYPE; "8" had been an assumption
 [MPU] enabled after static boundaries: 5
 [MPU] CTRL: 7                        &lt;- ENABLE | HFNMIENA | PRIVDEFENA
@@ -336,7 +336,7 @@ hardware stacks to is decided by the state being <em>left</em> (<code>S</code> b
 (<code>ES</code> bit). So a non-secure interrupt arriving while a TF-M partition runs stacks onto <code>PSP_S</code>,
 then runs on <code>MSP_NS</code>.</p>
 <p><span class="tag tfm">TF-M</span> TF-M seals the top of the secure MSP with a known pattern
-(<code>__TZ_set_STACKSEAL_S</code>, <code>ra6m5/startup_ra6m5.c:175-177</code>) so that a forged exception return cannot land on it.</p>
+(<code>__TZ_set_STACKSEAL_S</code>, <code>ra6m5/startup_ra6m5.c:168-170</code>) so that a forged exception return cannot land on it.</p>
 
 <!-- ============================================================ -->
 <h2 id="svc-pendsv">1.7 SVC and PendSV</h2>
@@ -412,7 +412,7 @@ finished. The switch therefore never happens underneath another handler's feet.<
 <p><span class="tag arch">Armv8-M</span> Four configurable fault exceptions report cause through status registers in
 the SCB. <strong>MemManage, BusFault, UsageFault and SecureFault must each be enabled in <code>SHCSR</code></strong>,
 or they escalate to HardFault. <span class="tag port">This port</span> enables all four in
-<code>enable_fault_handlers()</code> (<code>ra6m5/target_cfg.c:110-121</code>).</p>
+<code>enable_fault_handlers()</code> (<code>ra6m5/target_cfg.c:97-108</code>).</p>
 
 <h3>CFSR, decomposed</h3>
 <p><code>CFSR</code> at <code>0xE000ED28</code> is three registers in one word:</p>

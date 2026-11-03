@@ -175,7 +175,7 @@ never runs there and <code>SAU_CTRL</code> stays at reset: <code>ENABLE = 0</cod
 address Secure — on RA6M5 too. RA6M5's BL2 is unaffected because there is only one alias: a Secure access to the
 IDAU-Non-secure flash is permitted, and it reaches the bytes at their only address. RA8M2's BL2 must read the
 Non-secure <em>alias</em>, so it has to enable the SAU itself:</p>
-<p>Its <code>bl2_boot_hal.c</code> programs one SAU region over the Non-secure alias and enables the SAU (<code>ra8m2/bl2_boot_hal.c:91-95</code>); without it BL2's load from <code>0x120B0000</code> goes out as a Secure transaction and is refused. FSP's <code>R_BSP_SAUInit()</code> would do this, but only under <code>BSP_TZ_SECURE_BUILD</code>, and BL2 is a flat, TrustZone-unaware FSP project.</p>
+<p>Its <code>bl2_boot_hal.c</code> programs one SAU region over the Non-secure alias and enables the SAU (<code>ra8m2/bl2_boot_hal.c:92-96</code>); without it BL2's load from <code>0x120B0000</code> goes out as a Secure transaction and is refused. FSP's <code>R_BSP_SAUInit()</code> would do this, but only under <code>BSP_TZ_SECURE_BUILD</code>, and BL2 is a flat, TrustZone-unaware FSP project.</p>
 
 <p><code>sau_and_idau_cfg()</code> in <code>ra6m5/target_cfg.c</code> is empty by design: the shared HAL calls it (<code>tfm_hal_isolation_v8m.c:275</code>), and on RA6 the IDAU attributes everything once FSP has set <code>SAU_CTRL.ALLNS</code> (<code>bsp_security.c:277</code>).</p>
 
@@ -225,7 +225,7 @@ it rather than allowed to float to the end of the code:</p>
 #define TFM_LINKER_VENEERS_START        CMSE_VENEER_REGION_START
 ...
 #define TFM_LINKER_VENEERS_LOCATION_END</code></pre>
-<p class="src"><code>ra6m5/region_defs.h:173-183</code>. On RA6M5 the window is <code>FLASH_CM33_C</code>,
+<p class="src"><code>ra6m5/region_defs.h:170-180</code>. On RA6M5 the window is <code>FLASH_CM33_C</code>,
 <code>0x11F800</code>, 2 KB (<a href="ref/RA6M5_SOLUTION.html">RA6M5_SOLUTION.md</a>).</p>
 <p>Pinned because the RA boundaries are set once at provisioning: if the veneers moved with each build, a firmware update
 could move them out of the window the part was provisioned with (<a href="ref/DESIGN.html#s7">DESIGN.md</a> §7).</p>
@@ -351,10 +351,10 @@ entry in the generated event-link table. So:</p>
 with a real interrupt priority (<a href="ref/DECISIONS.html#d061">D061</a>). It is a build-time property, set by the configurator.</p></div>
 <p><span class="tag tfm">TF-M</span> Every Arm reference platform instead makes an interrupt Secure at run time by
 calling CMSIS <code>NVIC_ClearTargetState()</code> in the partition's IRQ init. <span class="tag port">This port</span>
-does not: <code>NVIC_ClearTargetState()</code> writes only ITNS, so on RA it would leave ITNS and ICUSARG disagreeing (<code>ra6m5/tfm_timer0_irq.c:18-22</code>).</p>
+does not: <code>NVIC_ClearTargetState()</code> writes only ITNS, so on RA it would leave ITNS and ICUSARG disagreeing (<code>ra6m5/tfm_timer0_irq.c:17-21</code>).</p>
 
 <h3>When the event-link table links as zeros</h3><p><code>ra_gen/vector_data.c</code> (the real <code>g_interrupt_event_link_select[]</code>) and FSP's <code>bsp_irq.c</code> (a weak all-zero copy) sit in the same static library. Because TF-M uses its own vector table, nothing references <code>vector_data.o</code>, so the weak copy wins and <code>bsp_irq_cfg()</code> programs no IELSR and leaves ITNS/ICUSARG Non-secure: the interrupt never fires. The port forces the real member in with an anchor:</p><pre><code>extern const fsp_vector_t g_vector_table[];
-const fsp_vector_t * const ra6m5_icu_vector_data_anchor = g_vector_table;</code></pre><p class="src"><code>ra6m5/target_cfg.c:245-246</code>. Diagnose it from the symbol binding (<code>V</code> weak, <code>T</code> strong) in the linked image.</p>
+const fsp_vector_t * const ra6m5_icu_vector_data_anchor = g_vector_table;</code></pre><p class="src"><code>ra6m5/target_cfg.c:209-210</code>. Diagnose it from the symbol binding (<code>V</code> weak, <code>T</code> strong) in the linked image.</p>
 <p><span class="tag port">This port</span> TF-M's vector table, not FSP's, is the one installed, so each serviced slot
 is overridden by hand (Part 0 §0.5); FSP's ISRs would call driver callbacks directly and bypass the SPM.</p>
 
@@ -394,7 +394,7 @@ struct platform_data_t tfm_peripheral_timer0 = {
     .periph_ppc_bank  = PPC_SP_DO_NOT_CONFIGURE,
     .periph_ppc_mask  = 0,
 };</code></pre>
-<p class="src"><code>ra6m5/tfm_peripherals_def.c:12-40</code>; the no-ops at <code>ra6m5/target_cfg.c:80-108</code>;
+<p class="src"><code>ra6m5/tfm_peripherals_def.c:12-39</code>; the no-ops at <code>ra6m5/target_cfg.c:69-95</code>;
 the guarded call at <code>tfm_hal_isolation_v8m.c:445-455</code></p>
 
 <h3>The azone is where peripheral security lives</h3>
