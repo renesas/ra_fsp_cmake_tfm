@@ -80,7 +80,7 @@ CITES = [
     ("ra8m2",  769, r"^\s+if\(CRYPTO_HW_ACCELERATOR\)",          "the accelerator-only ra_sce_init block"),
     ("ra8m2",  770, r"^\s+target_sources\(bl2 PRIVATE$",         "bl2 sources, block 3"),
     ("ra8m2",  779, r"^\s+target_sources\(platform_bl2 PRIVATE$", "platform_bl2 RTT stdout"),
-    ("ra8m2", 1081, r"^\s+target_sources\(tfm_ns PRIVATE",       "tfm_ns sources"),
+    ("ra8m2", 1075, r"^\s+target_sources\(tfm_ns PRIVATE",       "tfm_ns sources"),
 ]
 
 # Upstream citations. Separate because these move only when TF-M is uprevved.

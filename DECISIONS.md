@@ -9064,3 +9064,88 @@ image that writes code flash, so it is the only one that could ever have used it
 Both chains rebuilt: RA6M5 Debug into `rev9`, RA8M2 MinSizeRel into `rev11`, three images each,
 OFS guard PASS on both parts. RA6E1 is reference-only and is not built by the release scripts,
 so its two edits are unverified by a build.
+
+---
+
+## D164 — the review's last fourteen; IAR was installed all along, and [D158] defended a sentence that was wrong
+
+**Date:** 2026-11-05 · **Status:** Accepted · **Corrects:** [D158], [D159] · **Builds on:** [D162], [D163] · **Evidence:** all four application chains built from the final tree - RA6M5 and RA8M2, GNUARM and IAR - three images and an OFS guard PASS each
+
+The 34-question comment review is closed. [D159] applied the rewrite, [D163] measured six
+questions, and these fourteen were the owner's to decide. Ten produced a change; four were
+confirmed as they stood, and one is the owner's e2 work.
+
+### IAR is installed, and [D159] said it was not
+
+`C:\iar\ewarmc-10.10.2\arm\bin\iccarm.exe`, IAR ANSI C/C++ Compiler V10.10.2.628/W64 - which
+is **exactly the path `app_build_ra8m2_iar.bat` already defaults to** at its `IAR_BIN` line.
+[D159] recorded "IAR is not installed on this machine, so the IAR chains are unverified", and
+[D163] repeated the limitation. Both were wrong, and the cost was real: the RA8M2 helper
+question below was written up as a recommendation that could not be checked, when one command
+would have checked it.
+
+All four chains now build from the final tree, each with three images and the OFS brick guard
+passing: RA6M5 GNUARM Debug, RA6M5 IAR, RA8M2 GNUARM MinSizeRel, RA8M2 IAR.
+
+### [D158]'s defence of `clear_intr()` was wrong
+
+[D158] closed two R090 items as "not defects", one of them this: `plat_test.c`'s
+"`clear_intr()` ... may use the NVIC" reads as permission, "which is correct: it runs in Handler
+mode." It does not, in the configuration that matters. The function's own docblock, 9 lines
+above it, says that at isolation 2 or 3 - **which is how this fixture runs** - TF-M dispatches
+the handler in Thread mode at the partition's privilege, so the code is unprivileged like
+`start()` and `stop()`; Handler mode is the other dispatch cases. Unprivileged code may not
+touch the NVIC. Removing the sentence in [D159]'s rewrite was right; the reasoning that called
+it correct was not.
+
+### Code and strings changed
+
+- **`check_ofs.py`'s FLAT BINARY REACHES OFS message** told the reader to "regenerate with
+  `--remove-section=.option_setting*`". No build does that any more. It now names
+  `--emit-safe-bin`, with the objcopy form as the manual equivalent.
+- **`check_ofs.py`'s one-invocation rationale** claimed that doing both in one run "is what
+  makes `--check-flat-bin` meaningful". All three parts run the two as separate targets
+  sequenced by `add_dependencies`, which is not weaker: `--check-flat-bin` re-reads the file
+  from disk, and the file on disk is what gets flashed.
+- **Both usage examples named projects that do not exist.** `ra6m5_mcuboot` / `_secure` /
+  `_nonsecure` and `ra8m2_mcuboot` / `_secure` / `_nonsecure` are now the real GCC sets, with
+  the `_iar_` substitution named. The `_RA_CORE` comment named only `ra8m2_iar_CPU0_*`; it now
+  covers both toolchains.
+- **`-Wl,--no-warn-rwx-segments` is gone from RA8M2.** Its comment said `.ram_from_flash`
+  puts executable code in a RW segment, so `ld` reports RWX and `-fatal-warnings` fails the
+  link. `readelf -l` on the built `bl2.axf` shows **no RWE segment at all**, because the
+  section is empty on this part, and the chain links without the option. Both the option and
+  the comment are removed.
+- **RA8M2's `ra_ram_code_init()` is gone**, with its call and the `<string.h>` it was the only
+  user of. `region_defs.h` and `ra8m2_fsp_sections.icf` both said this file has no such helper
+  and no call, and `region_defs.h` argued that leaving one as an inert no-op is worse than
+  removing it, because `__section_begin()` on a section nothing creates is a link-time
+  question. The code was the stale half. **The IAR chain builds and the guard passes with it
+  removed** - which is the check [D163] could not run.
+
+### Confirmed as they stand
+
+- `rtt_stdout.c` keeps the pointer to [D110] rather than restating the three-build table.
+  [D110]'s own sentence is left alone: it describes what those comments carried when it was
+  written.
+- **`DATA_FLASH_BL` is not a defect on RA8M2.** The solution emits
+  `BSP_PARTITION_DATA_FLASH_BL_CPU0_S_START/_SIZE` for this part exactly as for RA6M5, even
+  though it has no data flash, so the comment describing the secure copy is right.
+- `platform_ns_stub.c` stays. It is written only when `NOT <PART>_STDOUT_RTT`, and its job is
+  to keep the target legal if the FSP glob finds nothing - a guard, not redundancy.
+- The interrupt-index guidance stays as rewritten: key the index on `VECTOR_NUMBER_*`, or write
+  it out and assert it, which is what `startup_<part>.c` and `plat_test.c` do between them.
+
+### Left with the owner
+
+`BSP_PARTITION_UNUSED_SCRATTCH_*` is generated by the GCC solution and
+`BSP_PARTITION_UNUSED_SCRATCH_*` by the IAR one. Nothing in the port consumes either - three
+comments mention the name and no code reads it - so the rename is e2 work, not a port change.
+
+### Line-count discipline
+
+`ra6m5/CMakeLists.txt` and `ra8m2/CMakeLists.txt` are both cited by line, so the usage-example
+and `_RA_CORE` rewrites are same-length. Removing the RWX block moved RA8M2's `tfm_ns` sources
+citation from 1081 to 1075; `check_arch_lines.py` and
+[BUILD_ARCHITECTURE.md](BUILD_ARCHITECTURE.md) were updated with it, and all 74 citations
+resolve.
