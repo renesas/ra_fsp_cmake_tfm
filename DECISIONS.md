@@ -9149,3 +9149,60 @@ and `_RA_CORE` rewrites are same-length. Removing the RWX block moved RA8M2's `t
 citation from 1081 to 1075; `check_arch_lines.py` and
 [BUILD_ARCHITECTURE.md](BUILD_ARCHITECTURE.md) were updated with it, and all 74 citations
 resolve.
+
+---
+
+## D165 — one engineering standard now governs commit messages; the ten unpushed commits were reworded, and every sha moved
+
+**Date:** 2026-11-11 · **Status:** Accepted · **Builds on:** [D159], [D160], [D162], [D163], [D164] · **Evidence:** each rewritten commit's tree compared against the commit it replaces, ten of ten identical; all four checkers green afterwards
+
+### The standard
+
+`ENGINEERING_STANDARD.md`, in the parent directory of both repositories, governs all technical
+work: code, comments, documentation, commit messages, review text and reports. A repository's
+own standard wins where it is more specific, so `docs/STYLE_EDIT_PROMPT.md` and
+`docs/General_tech_review/CODE_COMMENT_STANDARD.md` keep their subjects.
+
+Its section 6 rule 4 **forbids decision-log IDs in a commit subject or body**, and states that
+it overrides any repository convention. This log keeps its own IDs, and documents keep citing
+them; only commit messages change. Section 6 also caps the subject at 72 characters, wraps the
+body at 72 columns, and asks for one logical change per commit.
+
+### What was reworded
+
+Ten commits, five in each repository, none of them pushed. Messages only: every tree is
+identical to the commit it replaces, checked one by one rather than only at the tip.
+
+| old | new | subject |
+|---|---|---|
+| `6be3bee54` | `9d0fcef06` | Rewrite the port's comments to the documentation standard |
+| `67250325a` | `5c1156266` | Say the wrapped-key path is reachable but untested |
+| `891e2326b` | `2999a07ad` | Record that wrapped keys are unavailable in this build |
+| `42431d286` | `0321f6e84` | Correct six comment-review items from measurements |
+| `441fa7ab6` | `60e51a7ae` | Close the last fourteen comment-review items |
+| `9027e53` | `0619cf2` | Follow the comment rewrite's line numbers |
+| `e830974` | `ab565b9` | State that RSA key generation on RSIP-E50D is unavailable |
+| `5f5ce5e` | `2eebdcd` | Record that the build compiles FSP's patched PSA core |
+| `1d8adaf` | `a165a74` | Fix the comment-only verifier, which could not fail |
+| `2c86eba` | `2dc7bdc` | Record that IAR is installed at the build script's default path |
+
+The first five are `trusted-firmware-m`, the last five `ra_fsp_cmake_tfm`. Both branches sit on
+`v0.1.0-beta.1`, five commits ahead and none behind.
+
+### Why this entry exists
+
+[D160] and [D162] cite `67250325a`, `891e2326b` and `6be3bee54` in their prose, and those
+objects are now unreachable from any branch. Rules 1 and 4 do not allow editing an entry's
+prose, so the mapping above is how those citations resolve. Read any sha in an entry dated
+before today through this table.
+
+The old commits are kept as `backup/pre-reword-20261111` in both repositories. Delete those
+branches after the push succeeds.
+
+### What the reword changed in the text
+
+Four subjects used a contrast structure that section 1 rule 3 rejects - "untested, not
+unreachable", "unavailable here, not merely untested" - and one was an aphorism rather than a
+statement of the change. Two subjects carried two claims. Five bodies ended with a bare
+D-number. The oldest commit also claimed IAR was unverified, which [D164] has since shown was
+wrong, so the reworded message states only what was built.
