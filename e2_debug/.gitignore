@@ -1,0 +1,5 @@
+# e2 writes these at debug time, and a wizard-created sample is a local experiment.
+# The shipped launches are named <part>_TFM_<suite>_<toolchain>, never *DebugOnly*.
+JLinkLog.log
+*DebugOnly.launch
+*DebugOnly.jlink

@@ -15,8 +15,8 @@ ra6m5_TFM_test_crypto_gcc.launch is the template. Only the build directories cha
 come from <spe>\\build-spe\\bin, the NS image from <ns>\\bin. e2 resolves the J-Link settings
 file as ${LaunchConfigName}.jlink, so a copy is made under the new name as well.
 
-The launches live in ra6m5_gcc_nonsecure/ for both toolchains - that is the e2 project the
-launch is attached to, not a statement about which compiler built the images.
+The launches live in e2_debug/ for both toolchains and every part - a debug-only e2 project
+with no build configuration, which supplies the debug context and nothing else.
 
 Two things to know when e2 touches these files:
 
@@ -39,7 +39,7 @@ import shutil
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-LAUNCH_DIR = os.path.join(os.path.dirname(HERE), "ra6m5_gcc_nonsecure")
+LAUNCH_DIR = os.path.join(os.path.dirname(HERE), "e2_debug")
 TEMPLATE = "ra6m5_TFM_test_crypto_gcc"
 BS = chr(92)
 

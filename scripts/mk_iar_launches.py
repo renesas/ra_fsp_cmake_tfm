@@ -25,16 +25,15 @@ ra6m5_TFM_test_crypto_{gcc,iar}.launch differ in exactly 9 lines, all of them pa
 Image names are identical (bl2.elf, tfm_s_signed.bin, tfm_ns.axf, ...) because TF-M names
 its outputs the same under both toolchains.
 
-THE HOST PROJECT IS THE IAR ONE, which DIVERGES from RA6M5 on purpose. RA6M5's IAR launches
-name ra6m5_gcc_nonsecure in PROJECT_ATTR - both toolchains hosted by the GCC project. Here
-each toolchain names its own, because serverParam builds the J-Link settings path from
-${ProjName}:
+THE HOST PROJECT IS e2_debug FOR BOTH TOOLCHAINS. It is a debug-only project with no build
+configuration, so PROJECT_ATTR no longer varies by toolchain and is not substituted.
+serverParam builds the J-Link settings path from ${ProjName}:
 
     -uJLinkSetting= "${workspace_loc:/${ProjName}}/${LaunchConfigName}.jlink"
 
-so hosting both toolchains in one project makes them share a directory for those sidecars.
-Nothing is built either way - ATTR_BUILD_BEFORE_LAUNCH_ATTR is 2 (disabled) - so the host
-project only supplies that name and the debug context.
+so both toolchains share one directory for those sidecars, and the launch names keep them
+apart. Nothing is built either way - ATTR_BUILD_BEFORE_LAUNCH_ATTR is 2 (disabled) - so the
+host project supplies only that name and the debug context.
 
 PROJECT_BUILD_CONFIG_AUTO_ATTR is false, which is what all six working RA6M5 IAR launches
 use. The GCC launches have true, so it cannot be inherited.
@@ -44,7 +43,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LAUNCH_DIR = ROOT / "ra8m2_gcc_mcuboot"
+LAUNCH_DIR = ROOT / "e2_debug"
 
 # GCC build tree -> IAR build tree. LONGEST FIRST: m2cry is a prefix of m2cryns and
 # m2gflih of m2gflihns, so a shorter match first would corrupt the longer name.
@@ -68,18 +67,13 @@ LAUNCHES = [
 TZ_E2LITE = 'key="com.renesas.hardwaredebug.arm.e2lite.setTZBoundaries" value="true"'
 TZ_E2LITE_OFF = 'key="com.renesas.hardwaredebug.arm.e2lite.setTZBoundaries" value="false"'
 
-# Attributes that must change with the toolchain, not just the build paths. Each must match
-# exactly once; convert() asserts that, so an e2 rewrite that reshapes one is caught here
-# rather than by a launch that quietly uses the wrong project.
-GCC_PROJ = "ra8m2_gcc_CPU0_nonsecure"
-IAR_PROJ = "ra8m2_iar_CPU0_nonsecure"
+# The one attribute that must change with the toolchain, beyond the build paths. It must
+# match exactly once; convert() asserts that, so an e2 rewrite that reshapes it is caught
+# here rather than by a launch that quietly builds when it should not. PROJECT_ATTR and the
+# mapped-resource entry are no longer in this list: both toolchains name e2_debug.
 PROJECT_SUBS = [
-    (f'<stringAttribute key="org.eclipse.cdt.launch.PROJECT_ATTR" value="{GCC_PROJ}"/>',
-     f'<stringAttribute key="org.eclipse.cdt.launch.PROJECT_ATTR" value="{IAR_PROJ}"/>'),
     ('<booleanAttribute key="org.eclipse.cdt.launch.PROJECT_BUILD_CONFIG_AUTO_ATTR" value="true"/>',
      '<booleanAttribute key="org.eclipse.cdt.launch.PROJECT_BUILD_CONFIG_AUTO_ATTR" value="false"/>'),
-    (f'<listEntry value="/{GCC_PROJ}"/>',
-     f'<listEntry value="/{IAR_PROJ}"/>'),
 ]
 
 
@@ -97,7 +91,7 @@ def convert(text: str, gcc_name: str, iar_name: str) -> tuple[str, list[str]]:
         if n != 1:
             raise SystemExit(f"{gcc_name}: expected 1 of {before[:72]}..., found {n}")
         text = text.replace(before, after, 1)
-    notes.append(f"host project -> {IAR_PROJ}")
+    notes.append("auto build config -> false")
 
     if TZ_E2LITE in text:
         text = text.replace(TZ_E2LITE, TZ_E2LITE_OFF)
@@ -132,10 +126,6 @@ def main() -> int:
         left = [g for g, _ in TREE_MAP if "\\" + g + "\\" in text]
         if left:
             print(f"  REFUSED {iar_name}: GCC trees remain {left}")
-            rc = 1
-            continue
-        if GCC_PROJ in text:
-            print(f"  REFUSED {iar_name}: still names the GCC project")
             rc = 1
             continue
 
