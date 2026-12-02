@@ -120,6 +120,36 @@ Regenerating is not enough: build the projects in e2 studio, which writes these 
 
 If it is missing, the e2 build did not finish; every later step fails without saying why.
 
+### Building a RASC CMake solution instead
+
+The project set is moving to RASC CMake projects, which write the layout files to the project
+root and need no e2 studio. For such a solution:
+
+```bat
+set RASC_EXE_PATH=C:\Renesas\RA\sc_v2026-10.1_fsp_v6.7.0\eclipse\rasc.exe
+set ARM_IAR_TOOLCHAIN_PATH=C:\iar\ewarmc-10.10.2\arm\bin
+
+cd <solution>\<solution>          rem  e.g. ra6m5_iar\ra6m5_iar
+cmake --preset DebugCI
+cmake --build --preset DebugCI
+```
+
+Both variables are required; `CMakePresets.json` guards the preset on each one matching `.+`.
+`ARM_IAR_TOOLCHAIN_PATH` is the toolchain's `bin` folder, and GCC projects read
+`ARM_GCC_TOOLCHAIN_PATH` instead. `RASC_EXE_PATH` is the executable, and it has to be a Smart
+Configurator carrying the pack the projects were generated against: an older one stops at the
+first step with `FSP version 6.7.0 is not installed` in `build/<cfg>/rasc_cmd_log.txt`. The
+generated `README.md` names the build presets `Debug` and `Release`; in the emitted set they
+are `DebugCI` and `ReleaseCI`.
+
+Build the whole chain once before changing any project in it. Each project's smart bundle is
+generated from that project's linked `.elf`, by `rasc --gensmartbundle` as a post-build step,
+so no bundle can exist before a build, and the next project in the chain consumes it. The
+generated solution `CMakeLists.txt` keeps its three `add_subdirectory` lines commented with
+"enable only if you have smart bundle files generated already", and builds through
+`ExternalProject_Add` in a fixed order instead: solution bundle, bootloader, secure,
+non-secure.
+
 ---
 
 ## 5. Build the firmware
