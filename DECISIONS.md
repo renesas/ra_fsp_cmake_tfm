@@ -9206,3 +9206,80 @@ unreachable", "unavailable here, not merely untested" - and one was an aphorism 
 statement of the change. Two subjects carried two claims. Five bodies ended with a bare
 D-number. The oldest commit also claimed IAR was unverified, which [D164] has since shown was
 wrong, so the reworded message states only what was built.
+## D166 — the repository carries the generated layout, so a clone builds with no RASC; the conversion to RASC projects comes first
+
+**Date:** 2026-12-02 · **Status:** Accepted · **Builds on:** [D002], [D004], [D140] · **Evidence:** each RASC project's root `bsp_linker_info.h` compared against the same project's e2 `Debug/` copy — 62, 52 and 62 `BSP_PARTITION_*` defines on RA6M5 and 86, 68 and 86 on RA8M2, identical in content once the `UNUSED_SCRATTCH` misspelling is normalised; `memory_regions.ld` identical value for value; `fsp_gen.ld` differing only in spacing and that same name
+
+### The goal
+
+A customer clones both repositories, builds, and runs. RASC is needed for two things only:
+programming the TrustZone partition with the Device Partition Manager, and regenerating the
+FSP tree after a configuration change such as adding a module. e2 studio is needed for
+nothing.
+
+That requires the three generated layout files to be tracked. They exist only under `Debug/`
+today, which `.gitignore` excludes deliberately, and only an e2 build writes them. The
+exclusion and its stated rationale are reversed by this entry.
+
+### Where the tracked copies come from
+
+A RASC CMake project writes `bsp_linker_info.h`, `memory_regions.ld` (or `.icf`) and
+`fsp_gen.ld` (or `.icf`) at the project root, at generation time, with no compile. The port's
+twelve directories are still e2 projects: all three files sit in `Debug/` and the roots are
+empty.
+
+The files are therefore tracked **after** each project is converted to a RASC CMake project in
+place, keeping its directory and project name so no `FSP_*_APP_DIR` changes. Converting first
+and tracking second is the whole of the ordering.
+
+### Rejected: track the e2 `Debug/` copies now
+
+It would deliver clone-and-build immediately and needs no RASC work. It was rejected on two
+counts. The first regeneration of each project would show about 500 lines of reformatting
+(`. ;` becoming `.;`, `}  >` becoming `}>`) on top of whatever really changed, which spoils
+the one use of RASC this port keeps. And it would commit `UNUSED_SCRATTCH`, which RASC spells
+correctly.
+
+A third option — RASC copies for the nine projects that have them, e2 copies for `ra6m5_iar`
+— was rejected because it leaves one RA6M5 solution formatted one way and its toolchain twin
+the other, while both feed the same partition values.
+
+### What the port changes once the conversion is done
+
+Every reader moves from `<project>/Debug/` to `<project>/`. The complete set, per part:
+
+| Reader | RA6M5 | RA8M2 | RA6E1 |
+|---|---|---|---|
+| existence check and its `#error` text | `CMakeLists.txt:49,51` | `:49,51` | `:54,56` |
+| include list entry `"${dir}/Debug"` | `CMakeLists.txt:124` | `:124` | `:146` |
+| `FSP_LINKER_INFO_SRC` | `CMakeLists.txt:315` | `:357` | `:332` |
+| BL2 option-memory search | — | `CMakeLists.txt:412-421` | — |
+| `tfm_ns` link flags | `CMakeLists.txt:964` | `:1105` | `:939` |
+| `_<part>_linker_info` | `config.cmake:44` | `:45` | `:46` |
+| `ns/`: include dir, `--config_search`, `-L` | `ns/CMakeLists.txt:102,237,241` | `:102,240,244` | `:123,243,247` |
+| `ns_app/`: `*_NS_REGIONS`, `--config_search`, `-L` | `ns_app/CMakeLists.txt:135,137,247,251` | `:136,138,248,252` | `:139,141,254,258` |
+
+Three facts shape the change:
+
+- The project root is **already** an include directory: `fsp_collect_includes` lists `"${dir}"`
+  one line above `"${dir}/Debug"`, and `bsp_linker_info.h` is the only header at a RASC
+  project root. Only the `Debug` entry goes.
+- `-L${FSP_NS_APP_DIR}/Debug` is passed **before** `-L${FSP_NS_APP_DIR}`, so `ld` would take a
+  stale `Debug/memory_regions.ld` ahead of the regenerated one with no error. The `Debug` flag
+  goes; `script/fsp.ld` needs no edit, because its `INCLUDE memory_regions.ld` and
+  `INCLUDE fsp_gen.ld` then resolve from the root.
+- `ns/` is configured as its own CMake project and cannot include a resolver. It receives
+  `RA<part>_SPE_FSP_NS_APP_DIR` from the generated `<part>_ns_config.cmake`, so the SPE
+  resolves the layout directory once and carries it across in that same template.
+
+**No silent fallback to `Debug/`.** Once e2 stops building, any `Debug/` left in a clone is
+stale. If only `Debug/` holds the file, the build fails and names the regenerate command; if
+both copies exist and differ, the build fails.
+
+### Consequence
+
+`E2_PROJECT_REQUIREMENTS.md` §2 ("Files only an e2 build produces") and
+`GETTING_STARTED.md` §4 ("Build the e2 solution first") describe a prerequisite that ends
+here. `.gitignore` keeps `Debug/` excluded but loses the paragraph calling the prerequisite
+deliberate, and `.gitattributes` marks the three root files generated, as it already does for
+`ra/`, `ra_gen/` and `ra_cfg/`.
