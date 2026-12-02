@@ -110,8 +110,8 @@ python scripts\mk_iar_launches.py --check
 python scripts\mk_iar_launches.py
 ```
 
-The launch files live in `ra6m5_gcc_nonsecure/` (RA6M5) and `ra8m2_gcc_mcuboot/` (RA8M2).
-Names carry the toolchain: `_gcc` or `_iar`.
+The launch files live in `e2_debug/`, a debug-only e2 project that is never built.
+Names carry the part and the toolchain: `ra6m5_TFM_sce9_gcc`, `ra8m2_TFM_app_iar`.
 
 Generate the IAR launches from their GCC twins with `mk_iar_launches.py --check`, then
 without `--check`. What it checks and rewrites is in [../MAINTAINERS.md](../MAINTAINERS.md).
