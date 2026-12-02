@@ -115,6 +115,10 @@ NOT in the image. Add a cmake/modules/fsp_<name>.cmake and list it in FSP_MODULE
 
 ## 6. Procedure
 
+In a RASC CMake solution, build the whole chain once before step 1. No project's configuration
+can be changed until its predecessor's smart bundle exists, and a bundle is produced only by a
+build ([GETTING_STARTED.md](GETTING_STARTED.md) §4).
+
 1. Enable the driver in the project for the role: the secure project, or
    `<part>_<toolchain>_mcuboot` for BL2. Interrupt-driven peripherals need a real Interrupt
    Priority, which also makes the interrupt secure.
