@@ -104,10 +104,10 @@ Regenerating is not enough: build the projects in e2 studio, which writes these 
    | RA8M2 | `ra8m2_gcc` | `ra8m2_gcc_mcuboot`, `ra8m2_gcc_CPU0_secure`, `ra8m2_gcc_CPU0_nonsecure` | `ra8m2_iar` |
    | RA6M5 | `ra6m5_gcc` | `ra6m5_gcc_mcuboot`, `ra6m5_gcc_secure`, `ra6m5_gcc_nonsecure` | `ra6m5_iar` |
 
-   **Import and build the GNU solution even if you build with IAR.** Every debug launch lives
-   in a GNU project: 19 in `ra6m5_gcc_nonsecure/`, 17 in `ra8m2_gcc_mcuboot/`, none in an IAR
-   project. The RA6M5 launches also load their debug symbols from that project, out of
-   `Debug/ra6m5_gcc_nonsecure.elf`.
+   **Tick `e2_debug` too.** It holds every debug launch - 44 of them, covering both parts and
+   both toolchains. It is a debug-only project with an empty `buildSpec`, so e2 never builds
+   it. Each launch names every image and its symbols by absolute path into the TF-M build
+   tree, so no launch depends on an e2 `.elf`.
 
 2. Build each sub-project (`Project → Build All`). Ignore the resulting `.elf` files; only the
    generated headers matter here.
@@ -184,8 +184,8 @@ repeats only if you change the layout, which is
 
 ### The launches
 
-In e2: `Run → Debug Configurations…`, pick a launch, `Debug`. RA6M5 launches are in
-`ra6m5_gcc_nonsecure/`, RA8M2 launches in `ra8m2_gcc_mcuboot/`.
+In e2: `Run → Debug Configurations…`, pick a launch, `Debug`. Every launch is in
+`e2_debug/`, named `<part>_TFM_<suite>_<toolchain>`.
 
 | Runs | RA6M5 | RA8M2 |
 |---|---|---|
