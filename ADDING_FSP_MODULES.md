@@ -41,9 +41,9 @@ Three separate mechanisms are easy to confuse here:
 
 | Mechanism | Where | Effect |
 |---|---|---|
-| `FSP_MODULES_S` / `_BL2` | `ra6m5/CMakeLists.txt:206`, `:238` | the only thing that builds FSP sources for the secure and BL2 images |
-| `FSP_MODULES_NEVER_BUILT` | `:266` | suppresses the §5 unclaimed-directory warning; excludes no source |
-| `FSP_EXCLUDED_MODULES` | `:112`, used by `fsp_collect_sources()` at `:1023` | **reaches nothing in a normal build.** Its only caller is guarded on `<PART>_NS_IN_SPE_BUILD`, which is `OFF` by default |
+| `FSP_MODULES_S` / `_BL2` | `ra6m5/CMakeLists.txt:207`, `:211` | the only thing that builds FSP sources for the secure and BL2 images |
+| `FSP_MODULES_NEVER_BUILT` | `:240` | suppresses the §5 unclaimed-directory warning; excludes no source |
+| `FSP_EXCLUDED_MODULES` | `:86`, used by `fsp_collect_sources()` at `:909` | **reaches nothing in a normal build.** Its only caller is guarded on `<PART>_NS_IN_SPE_BUILD`, which is `OFF` by default |
 
 The non-secure image takes its FSP sources from `platform_ns`, which globs `bsp`, `r_*`, `rm_*`
 and `ra_gen` and removes only `ra_gen/main.c`; `--gc-sections` drops what is unreferenced.
@@ -122,7 +122,10 @@ build ([GETTING_STARTED.md](GETTING_STARTED.md) §4).
 1. Enable the driver in the project for the role: the secure project, or
    `<part>_<toolchain>_mcuboot` for BL2. Interrupt-driven peripherals need a real Interrupt
    Priority, which also makes the interrupt secure.
-2. Regenerate and build that project ([GETTING_STARTED.md](GETTING_STARTED.md) §4).
+2. Regenerate, then rebuild the whole chain, not just that project. Every bundle downstream of
+   the one you changed is stale until the chain runs again, and the stamp files from the last
+   build make a plain rebuild a no-op, so the build trees have to go first
+   ([GETTING_STARTED.md](GETTING_STARTED.md) §4).
 3. Write `cmake/modules/fsp_<base>.cmake` (§3).
 4. Add `<base>` to `FSP_MODULES_S` / `FSP_MODULES_BL2`.
 5. Reconfigure TF-M and check for the §5 warning.
@@ -174,6 +177,7 @@ peripheral's own flag in the partition handler, in that order.
 | `add_library()` instead of `fsp_module_library()` | `Error[Lt006]` on Cortex-M85, silence on M33 |
 | `fsp_bsp` instead of `fsp_bsp_${FSP_MODULE_ROLE}` | CMake cannot find the target |
 | Added to the secure project, needed by BL2 | BL2's glob is empty — hence the `FATAL_ERROR` in §3 |
+| Enabled in RASC, chain not rebuilt | every bundle downstream is stale; the next project's `.secure_azone` keeps the old attribution and nothing warns |
 | Added to one part only | builds on that part, breaks on the other, nothing warns |
 | FSP driver called from an Application RoT partition | works at isolation 1, `MMFSR` 0x01 or 0x82 from isolation 2 — see §7 |
 | `static` in a file compiled into `tfm_sprt` | the `.bss` lands in `PT_PSA_ROT_DATA`; unprivileged reads fault (§7) |

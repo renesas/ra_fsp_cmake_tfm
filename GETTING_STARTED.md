@@ -150,6 +150,29 @@ generated solution `CMakeLists.txt` keeps its three `add_subdirectory` lines com
 `ExternalProject_Add` in a fixed order instead: solution bundle, bootloader, secure,
 non-secure.
 
+Rebuild the whole chain after any configuration change. Adding a module, or any RASC
+regenerate, leaves the bundles from the previous build in place. **A stale bundle carries the
+previous TrustZone attribution, and nothing warns.** The build does not notice on its own:
+`ExternalProject_Add` marks each project done with a stamp file, so a second
+`cmake --build --preset DebugCI` reports only the solution-bundle target and compiles nothing.
+Delete the four build trees first, then configure and build again:
+
+```bat
+rem  from the folder that holds all four projects, e.g. C:\...\ra6m5_iar
+rd /s /q ra6m5_iar\build
+rd /s /q ra6m5_iar_mcuboot\build
+rd /s /q ra6m5_iar_secure\build
+rd /s /q ra6m5_iar_nonsecure\build
+
+cd ra6m5_iar
+cmake --preset DebugCI
+cmake --build --preset DebugCI
+```
+
+The Smart Configurator GUI cannot stand in for this. A generate from it rewrites `ra_gen/`,
+`ra_cfg/` and the FSP sources under `ra/`. It writes no bundle, because only the
+`rasc --gensmartbundle` post-build step does.
+
 ---
 
 ## 5. Build the firmware
