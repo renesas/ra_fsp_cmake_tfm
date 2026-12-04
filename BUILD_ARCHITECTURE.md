@@ -86,7 +86,7 @@ psa_interface (INTERFACE)               interface/CMakeLists.txt:29
 platform_s                              platform/CMakeLists.txt:95
   +-- PUBLIC   platform_common_interface, platform_region_defs,
   |            tfm_fih_headers, cmsis, cmsis_stack_override
-  +-- PUBLIC   fsp_bsp_s, fsp_flash_s, fsp_sce_s, fsp_agt_s   <-- port, :354
+  +-- PUBLIC   fsp_bsp_s, fsp_flash_s, fsp_sce_s, fsp_agt_s   <-- port, :362
   +-- PRIVATE  tfm_config, tfm_spm_defs, psa_crypto_library_config
   +-- PRIVATE  tfm_sprt    ONLY if PLATFORM_DEFAULT_ATTEST_HAL  (:109)
 
@@ -96,7 +96,7 @@ bl2 (exe)                               bl2/CMakeLists.txt:147
   +-- PUBLIC   bl2_crypto
 
 platform_bl2
-  +-- PUBLIC   fsp_bsp_bl2, fsp_flash_bl2 (+ fsp_sce_bl2)      <-- port, :601
+  +-- PUBLIC   fsp_bsp_bl2, fsp_flash_bl2 (+ fsp_sce_bl2)      <-- port, :610
 ```
 
 - `bl2` does not link `platform_bl2`. The only route is `bl2 -> bootutil -> platform_bl2`,
@@ -130,14 +130,14 @@ a registry, so modules are opted into by name rather than globbed off disk. Anyt
 project that no module claims is reported rather than silently dropped.
 
 ```
-FSP_MODULES_S   = bsp flash sce agt              :206
-FSP_MODULES_BL2 = bsp flash (+ sce if CRYPTO_HW_ACCELERATOR)   :210, :214
-FSP_MODULE_DIRS_bsp   = bsp r_ioport             :219
+FSP_MODULES_S   = bsp flash sce agt              :207
+FSP_MODULES_BL2 = bsp flash (+ sce if CRYPTO_HW_ACCELERATOR)   :211, :215
+FSP_MODULE_DIRS_bsp   = bsp r_ioport             :220
                 _flash = r_flash_hp  _sce = r_sce  _agt = r_agt
           |
           v
-fsp_add_modules(role, dir, includes, out_targets)         :242
-          |                     called at :353 (s) and :600 (bl2)
+fsp_add_modules(role, dir, includes, out_targets)         :243
+          |                     called at :361 (s) and :609 (bl2)
           +-- include() cmake/modules/fsp_module_common.cmake   once
           |      add_library(fsp_<name>_<role> STATIC)      common:33
           +-- include() cmake/modules/fsp_<name>.cmake       per name
@@ -145,7 +145,7 @@ fsp_add_modules(role, dir, includes, out_targets)         :242
           |
           +-- glob ra/fsp/src/* ; for each directory:
                  unclaimed AND not in FSP_MODULES_NEVER_BUILT
-                   -> message(WARNING) "it is NOT in the image"      :266
+                   -> message(WARNING) "it is NOT in the image"      :267
 
 the module libraries are not a flat set:
 
