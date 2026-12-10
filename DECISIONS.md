@@ -9370,3 +9370,50 @@ during a parse-only pass.
   files. Both halves are wrong, and [D166] already removes the paragraph.
 - The ordering is fixed. The conversion of [D166] lands first. The repository is then public at a
   tag, because Arm CI can only fetch what it can reach. The port names that tag last.
+
+## D168 — a FetchContent populate does run before `project()`, so [D167]'s shape holds
+
+**Date:** 2026-12-09 · **Status:** Accepted · **Builds on:** [D167] · **Evidence:** standalone CMake 4.1.1 probe against a local git repository with one tagged commit; three `message(STATUS)` lines and exit 0, quoted below
+
+### What was measured
+
+[D167] put the fetch in `platform/ext/target/renesas/<part>/config.cmake`, which runs before
+`project()`. No TF-M platform does that: Cypress and Nordic both call `fetch_remote_library` from
+a `CMakeLists.txt` after `project()`. [D167] recorded the ordering as its one untested step.
+
+The probe mirrors `cmake/remote_library.cmake`: `include(FetchContent)`, then
+`FetchContent_Declare` with `GIT_REPOSITORY`, `GIT_TAG` and `GIT_SHALLOW`, then
+`FetchContent_Populate`, then `file(STRINGS)` on a file in the fetched tree, and `project()` last.
+The remote is a local git repository with one tagged commit, so the result does not depend on
+network or on any host being reachable.
+
+```
+-- PROBE: populated into '.../b/_deps/probe-src'
+-- PROBE: read marker.txt = 'hello'
+-- PROBE: project() reached, CMAKE_PROJECT_NAME=fcprobe
+=== exit 0 ===
+```
+
+The populate runs before `project()`, and the fetched text file is readable there with
+`file(STRINGS)`. That is what `ra6m5/config.cmake:48` and `:52` need in order to set
+`BL2_HEADER_SIZE` and `BL2_TRAILER_SIZE` from `bsp_linker_info.h`.
+
+### Two findings the probe added
+
+- CMake 4.1.1 deprecates the single-argument `FetchContent_Populate`, which
+  `cmake/remote_library.cmake:266` uses. Policy CMP0169 is OLD under TF-M's
+  `cmake_minimum_required(VERSION 3.21)`, so it still runs. A later CMake makes it an error. This
+  is TF-M's own call site, not something the RA port introduces.
+- `FetchContent_MakeAvailable`, the replacement CMake names, would be safe for this fetch. It
+  calls `add_subdirectory()` only when the fetched root holds a `CMakeLists.txt`, and
+  `ra_fsp_cmake_tfm` has none at its root.
+
+### What is still unvalidated
+
+[D167] stays Provisional. The probe settles the ordering and nothing else. Three steps have not
+been exercised:
+
+- the fetch running from the RA `config.cmake` itself, rather than from a probe
+- the parse-only pass that `config/kconfig.cmake:236` triggers under `USE_KCONFIG_TOOL`, which
+  includes the platform `config.cmake` to harvest its options
+- a fetch from a public tag on Arm CI
