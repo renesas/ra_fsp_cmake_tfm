@@ -6,8 +6,8 @@
 
 | | |
 |---|---|
-| Entries | **166** |
-| Standing | **151** |
+| Entries | **167** |
+| Standing | **152** |
 | Superseded | **15** |
 | Standing but corrected on some point | **44** |
 | Standing, but the question they left open is closed | **7** |
@@ -35,7 +35,7 @@ A later entry **supersedes** an earlier one: same question, newer answer. Citing
 
 ---
 
-## Standing (151)
+## Standing (152)
 
 Nothing supersedes these. The title is the position. Where a later entry corrects one, the correction is named - the entry stands apart from that. **Where the Closed by column is filled, read the status as historical:** the entry describes a problem that a later entry shut, so its own "Open" or "Provisional" is no longer true.
 
@@ -98,6 +98,7 @@ The rest carry a status, a correction or a closure:
 | `D157` | 2026-10-30 | the 433 concision edits, applied one document at a time | Accepted | `D158` | — |
 | `D158` | 2026-10-30 | the pass-5 items, and two checks that would have caught most of them | Accepted | `D164` | — |
 | `D159` | 2026-11-02 | the port's code comments are rewritten to the documentation standard, and the images cannot have changed | Accepted | `D162`, `D164` | — |
+| `D167` | 2026-12-09 | the TF-M port fetches the RASC project set from a pinned tag; `ra6m5` and `ra8m2` only | **Provisional** | — | — |
 
 ---
 

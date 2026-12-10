@@ -9283,3 +9283,90 @@ both copies exist and differ, the build fails.
 here. `.gitignore` keeps `Debug/` excluded but loses the paragraph calling the prerequisite
 deliberate, and `.gitattributes` marks the three root files generated, as it already does for
 `ra/`, `ra_gen/` and `ra_cfg/`.
+
+## D167 — the TF-M port fetches the RASC project set from a pinned tag; `ra6m5` and `ra8m2` only
+
+**Date:** 2026-12-09 · **Status:** Provisional · **Builds on:** [D004], [D155], [D166] · **Evidence:** `git archive HEAD | wc -c` over the tracked tree reports 269 230 080 tar bytes, of which the four part-and-toolchain project sets are 226 416 640; `git count-objects -vH` reports a 6.58 MiB pack; `git ls-files` counts 8151 tracked files, 7881 of them inside the twenty project directories; one RA6M5 GCC set is 1529 files, 1392 of them under `ra/`
+
+### The decision
+
+The port gets a default project set, for a reader who has not generated one and for the Arm CI
+that an upstream submission has to pass. It is fetched, not committed.
+
+- `platform/ext/target/renesas/<part>/config.cmake` calls `fetch_remote_library` for a pinned tag
+  of `ra_fsp_cmake_tfm`.
+- `ra6m5` and `ra8m2` only. `ra6e1` gets no default and stays reference only, as
+  `platform/ext/target/renesas/README.md` already describes it.
+- The three `FSP_*_APP_DIR` defaults point at the fetched set's GCC projects. Arm CI has no IAR
+  licence, so GCC is the only toolchain a default can serve.
+
+Redirection needs no new code. `cmake/remote_library.cmake:240` fetches only when the path
+variable holds the literal string `DOWNLOAD`, so a reader who sets `FSP_S_APP_DIR` to their own
+project suppresses the download. `fetch_remote_library` takes one `LIB_SOURCE_PATH_VAR`, so the
+port fetches the repository once and derives the three project paths from it.
+
+### Why fetching, not committing
+
+Fetching a vendor tree is what TF-M already does. Eight of the ten `lib/ext` dependencies are
+fetched rather than committed. Two platforms fetch their vendor SDK the same way:
+`platform/ext/target/cypress/psoc64/libs/mtb-pdl-cat1/fetch_lib.cmake:9` for the PDL and
+`platform/ext/target/nordic_nrf/common/core/hal_nordic.cmake:11` for `hal_nordic`. Both keep the
+remote and the tag in the platform's `config.cmake`, which is where the RA port already reads the
+layout.
+
+The size figures decide it. A pinned fetch transfers under 7 MiB, because the whole history packs
+to 6.58 MiB. Committing the same content into the TF-M tree costs about 216 MiB and 6356 files for
+the two parts across both toolchains, and an FSP version bump would rewrite most of them.
+
+### Rejected: commit the full project set
+
+Self-contained, no network, works offline. Rejected on review cost. An upstream reviewer would be
+asked to take a vendor SDK of about 1400 files per project set into `platform/ext/target/`, and
+the port would then hold a second copy of every FSP source that `ra_fsp_cmake_tfm` already
+carries.
+
+### Rejected: commit the project-local files and fetch `ra/`
+
+Measured on one RA6M5 GCC set: 1529 files, of which 1392 are the FSP tree under `ra/` and 137 are
+project-local. Committing only the 137 cuts the footprint tenfold and still leaves an on-disk
+default.
+
+Rejected because the FSP tree and the `configuration.xml` that generated the project have to come
+from the same FSP version, and nothing would check it. A mismatch is silent until the link fails,
+or until a `BSP_PARTITION_*` value differs and every signed image lands at the wrong offset in its
+slot. One pinned tag covering both halves removes the question.
+
+### Rejected: `ra6e1` as the bundled part
+
+`RA6E1_SOLUTION.md` carried this as a TODO, with the set committed under
+`platform/ext/target/renesas/ra6e1/`. Its stated reason was that the layout lives in
+`<project>/Debug/` and only an e2 build writes it, which is the prerequisite [D166] ends.
+
+Rejected because `ra6e1` is reference only and is not maintained against the current build. Arm
+CI would exercise the one part the port does not maintain.
+
+### The untested step
+
+`config.cmake` has to leave the project set on disk. `ra6m5/config.cmake:46` includes the layout
+resolver, `:47` resolves the directory and `:48` names `bsp_linker_info.h`, which `:52` reads to
+set `BL2_HEADER_SIZE` and `BL2_TRAILER_SIZE`. That happens early. `config/set_config.cmake:22`
+includes the platform `config.cmake`, reached from top-level `CMakeLists.txt:31`, and `project()`
+is not reached until `:43`. `fetch_remote_library` is already defined, from
+`include(remote_library)` at `:14`.
+
+**No platform calls `fetch_remote_library` before `project()`.** Cypress and Nordic both call it
+from a `CMakeLists.txt` after that point. Whether `FetchContent_Populate` runs before `project()`
+is untested here, and it is the one step that decides whether this shape works as written.
+
+A second case needs a decision once that is tested. `config/kconfig.cmake:236` includes the
+platform `config.cmake` to harvest its options, so with `USE_KCONFIG_TOOL` the fetch would fire
+during a parse-only pass.
+
+### Consequence
+
+- `RA6E1_SOLUTION.md`'s "TODO — bundle a default project set inside the TF-M port" is answered:
+  not committed, and not `ra6e1`.
+- `.gitignore` describes the planned set as committed under `ra6e1/` and as keeping its `Debug/`
+  files. Both halves are wrong, and [D166] already removes the paragraph.
+- The ordering is fixed. The conversion of [D166] lands first. The repository is then public at a
+  tag, because Arm CI can only fetch what it can reach. The port names that tag last.
