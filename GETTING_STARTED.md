@@ -135,6 +135,11 @@ cmake --build --preset DebugCI
 ```
 
 Both variables are required; `CMakePresets.json` guards the preset on each one matching `.+`.
+A missing one disables the preset, and the error names neither variable:
+`CMake Error: Could not use disabled preset "DebugCI"`. `set` lasts only for that console
+window. The commands also run in the inner `<solution>\<solution>` folder; the outer one
+holds the four projects and no CMake files, and starting there gives
+`Could not read presets ... File not found: ...\CMakePresets.json`.
 `ARM_IAR_TOOLCHAIN_PATH` is the toolchain's `bin` folder, and GCC projects read
 `ARM_GCC_TOOLCHAIN_PATH` instead. `RASC_EXE_PATH` is the executable, and it has to be a Smart
 Configurator carrying the pack the projects were generated against: an older one stops at the
