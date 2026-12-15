@@ -9417,3 +9417,250 @@ been exercised:
 - the parse-only pass that `config/kconfig.cmake:236` triggers under `USE_KCONFIG_TOOL`, which
   includes the platform `config.cmake` to harvest its options
 - a fetch from a public tag on Arm CI
+
+## D169 — the console moves to UART upstream; RTT is a bench workaround, not a design choice
+
+**Date:** 2026-12-14 · **Status:** Provisional · **Builds on:** [D025] · **Evidence:** `SEGGER_RTT_Conf.h` sets `SEGGER_RTT_MODE_DEFAULT` to `SEGGER_RTT_MODE_NO_BLOCK_SKIP` with `BUFFER_SIZE_UP` 4096, and its own comment says such a write is discarded outright; `JLinkRTTLogger.exe -?` lists `-Device`, `-If`, `-Speed`, `-USB`, `-IP`, `-RTTAddress`, `-RTTSearchRanges`, `-RTTChannel`, `-JLinkScriptFile` and an output filename, and no option that resets or starts the core
+
+### The decision
+
+The upstream port should log over UART. RTT stays for now because it works on this bench and
+the hardware regression depends on it.
+
+### Why RTT is there
+
+No TTL level shifter was to hand when the console was first needed. That is the whole reason.
+It is a bench constraint, not a judgement that RTT suits an upstream port, and it should not be
+read as one later.
+
+### What RTT costs
+
+- Each image carries its own control block and a viewer sees only the block it is attached to
+  ([D025] records three: `bl2`, `tfm_s`, `tfm_ns`). A UART is one stream for all three, in boot
+  order.
+- The control-block address moves on every relink and differs between toolchains. A stale
+  address reads as a dead console rather than an error, which cost two debugging sessions
+  ([D070]). A UART has no equivalent failure.
+- RTT needs a debug probe attached and a SEGGER host tool. That rules it out for Arm CI and for
+  anyone without a J-Link.
+- With `NO_BLOCK_SKIP` the target discards output when no host is reading. Headless capture
+  therefore loses whatever is printed before the host attaches.
+
+### What it blocks today
+
+`scripts/hw_run.py` flashes a launch and reads both RTT addresses out of the `.axf` at run time,
+so the addresses are never stale. It cannot capture the secure half from reset. `JLinkRTTLogger`
+attaches to a running target and cannot release the core itself, and the secure suites print
+before any host can attach, so those lines are discarded rather than buffered. Holding the probe
+connection while the core runs needs the GDB server instead; the alternatives are a blocking
+buffer mode or a larger `BUFFER_SIZE_UP`, both of which change firmware behaviour for every
+user, not just an automated run.
+
+### Not scoped
+
+Which SCI channel, the pin muxing, and whether the secure image and the NS application share one
+channel or take separate ones. Also unsettled: what becomes of the IAR `--keep __write` fix
+([D025]) once `printf` no longer reaches `SEGGER_RTT_Write`.
+
+### Consequence
+
+Filed as intent, not work in progress. Nothing in the current port changes. The hardware
+regression keeps using RTT, and the addresses for every built tree are read from the images
+rather than recorded anywhere.
+
+## D170 — a hardware capture is two full cycles, one per RTT block
+
+**Date:** 2026-12-15 · **Status:** Accepted · **Corrects:** [D169] · **Builds on:** [D025], [D169] · **Evidence:** `JLinkRTTLogger` takes a single `-RTTAddress`; J-Link Commander V9.40 answers `?` with about a hundred commands and none of them is an RTT command; the secure half of the `flih_gcc` run is roughly a kilobyte of text against a `BUFFER_SIZE_UP` of 4096; `arm-none-eabi-nm` finds no `_SEGGER_RTT` in any `bl2` image
+
+### The decision
+
+A capture run is one erase-program-run cycle per RTT block. `scripts/hw_run.py` does this by
+default: the first cycle drains `tfm_s`, the second reprograms from an erased part and drains
+`tfm_ns`.
+
+### Why two cycles and not two loggers
+
+`JLinkRTTLogger` takes one control-block address per run, and each image has its own block
+([D025]). A second logger attached later in the same boot starts after output that it cannot
+go back for. Re-erasing between captures also returns ITS, PS and the NV counters to their
+provisioned values, so both logs are a first boot and the two halves are comparable.
+
+### What this corrects in D169
+
+[D169] says the secure suites print before any host can attach and that those lines are
+discarded rather than buffered. The first half holds; the second does not. The secure half is
+about a kilobyte against a 4096-byte up-buffer, so it fits, waits in the buffer, and is drained
+whole by a logger that attaches a second or two later. Output is discarded only once more than
+`BUFFER_SIZE_UP` has been written with no host reading. The limit [D169] describes is real but
+finite, and on this port the secure half sits inside it.
+
+### What is still out of reach
+
+Attaching a capture before the core starts. Commander has no RTT command, so the session that
+programs the part cannot also open RTT, and the logger cannot release the core. Closing that
+window means the GDB server or the UART move in [D169].
+
+### How a lost start is detected
+
+A capture whose log carries no `Booting TF-M` banner has lost its beginning. `hw_run.py` reports
+that as `PARTIAL` and exits 1. The suites in such a log are real results, but the log is not the
+whole run and must not be recorded as one.
+
+### Not scoped
+
+The drain is a fixed duration, not a wait for the run to end, so a longer suite needs
+`--seconds` raised. Whether the GDB server route earns its complexity before the UART move is
+undecided.
+
+### Consequence
+
+A configuration produces two logs, and `TEST_RESULTS.md` cites both. The bootloader is not
+captured: `MCUBOOT_LOG_LEVEL` is `OFF`, so no `bl2` image carries a control block at all.
+
+## D171 — the capture attaches to a halted core; the buffer is never relied on
+
+**Date:** 2026-12-15 · **Status:** Accepted · **Corrects:** [D169], [D170] · **Evidence:** a first run of `hw_run.py` wrote two 0-byte logs while the board ran correctly; `JLinkRTTLogger` reported `Index: 1 ... Size: 0 bytes` for the channel it chose by default; the non-secure control block at `0x200434A4` read `WrOff 0x0F63, RdOff 0x0F63` after an attach that logged nothing, having held 3939 unread bytes before it; a second `JLink.exe` connected and identified the Cortex-M33 while the logger held the probe; with the core left halted the secure capture ran to 18 902 bytes against a 4096-byte buffer, banner through `End of Secure test suites`
+
+### The decision
+
+The flash command file ends at `r`, with the core halted at its reset vector. The capture
+attaches first, and a second J-Link session then issues `g`. Nothing depends on what the
+target has buffered.
+
+### Three findings behind it
+
+`JLinkRTTLogger` selects channel 1 unless told otherwise. In these images channel 1 is an
+allocated buffer of size zero, so the logger connects, finds the control block, selects that
+channel, reports no error and writes an empty file. Every capture must pass `-RTTChannel 0`.
+
+The logger sets the read offset to the write offset when it attaches. Whatever the target has
+buffered is discarded, not logged. This is what [D170] got wrong: buffered output is not
+recovered by a logger that attaches later, so the size of the up-buffer never decided whether
+the opening of a run survived.
+
+Two J-Link sessions can hold one probe at the same time, and `connect` does not halt a running
+core. That is what makes the ordering possible, and it is why [D169] and [D170] were wrong to
+say the only ways out were the GDB server or UART.
+
+### What this changes
+
+A capture is now lossless rather than bounded by `BUFFER_SIZE_UP`. The secure half of
+`flih_gcc` is about 19 KB, more than four times the buffer, and arrives whole. The earlier
+figure of roughly a kilobyte in [D170] came from a pasted excerpt, not a measured capture, and
+should not be cited.
+
+### How completeness is judged
+
+A run is complete when the log carries both its start and its end marker. The start marker
+differs by block: `Booting TF-M` is printed by the secure image into the secure block, so a
+non-secure capture never carries it and is judged by `Non-Secure system starting` instead. The
+end marker is `End of Secure test suites` or `End of Non-secure test suites`. A log missing
+either is reported `PARTIAL` and exits 1, which is how a capture cut short by `--seconds` is
+told from a clean run.
+
+### What [D169] still holds
+
+RTT remains a bench workaround and the console should move to UART upstream. Nothing here
+changes that. What it does change is the claim that the secure half cannot be captured
+headless. It can, and it is.
+
+### Result recorded
+
+`ra6m5_TFM_flih_gcc`, isolation 1 with SFN, built from the RASC GCC solution: secure 8 suites
+PASSED, non-secure 7 suites PASSED, `v2.2.0+g9667888c9`. The two self-skips noted in
+`TEST_RESULTS.md` section 1 still apply and are reported with the result.
+
+## D172 — the capture clears the RTT offsets before the core starts
+
+**Date:** 2026-12-15 · **Status:** Accepted · **Corrects:** [D171] · **Builds on:** [D169], [D170], [D171] · **Evidence:** a PSA Arch secure capture of 2544 bytes was two byte-identical halves of 1272; the 4095-byte secure capture of `ra6m5_TFM_flih_L2_gcc` matched the capture of the launch that ran before it for 4088 of those bytes; after zeroing `aUp[0].WrOff` and `aUp[0].RdOff` at the halted core the same launch captured 20 305 bytes and nine secure suites, the same size as the IAR build of that configuration
+
+### The decision
+
+The flash command file writes zero to the first up-buffer's write and read offsets, for every
+control block the launch knows about, after `r` and before `exit`. The core is halted and
+nothing has attached, so every byte captured afterwards belongs to the boot that follows.
+
+### Why it is needed
+
+The control block is ordinary RAM and a warm reset does not clear it. SEGGER's initialisation
+skips re-initialisation whenever the `SEGGER RTT` identifier is still present, which after a
+reset it is, so the write and read offsets survive. A capture then opens with whatever the
+previous boot left behind. Two runs showed it plainly: one log was the same 1272 bytes twice,
+and another was the previous launch's log almost entire.
+
+### What this corrects in D171
+
+[D171] says the logger sets the read offset to the write offset when it attaches and discards
+the backlog. That was measured against a core that was already running. Against a core halted
+at its reset vector the logger drains the stale backlog instead. Both behaviours are real, and
+neither is a thing to depend on. Clearing the offsets removes the dependence either way.
+
+### Consequence
+
+Every hardware result captured before this change is unreliable, whatever it reported, because
+a passing log may be the previous launch's. The RA6M5 set was re-run from scratch. A result is
+only citable if its capture came from a run whose flash file carries these writes.
+
+### Also settled here
+
+Three applications print to these consoles and none of them share a format: tf-m-tests, the PSA
+Arch suites, and the secure-service smoke test. `hw_run.py` matches the banner the application
+prints rather than the launch name, because a launch may pair any secure image with any
+non-secure one. A block that boots and runs no tests, which is correct for the secure half of a
+PSA Arch run, reports `NO TESTS` and does not sink the run; a run where no block ran anything
+is still a failure.
+
+## D173 — the flash session starts the core, and a cycle without a capture is repeated
+
+**Date:** 2026-12-15 · **Status:** Accepted · **Corrects:** [D171] · **Builds on:** [D169], [D170], [D171], [D172] · **Evidence:** a session reported `CPU is halted` after `r`, and a second session with no capture started in between reported `CPU is not halted`; a flash session failed mid-erase with `Communication timed out`, `Failed to erase sectors` and `Failed to initialize DAP`, and the cycle went on to capture 4095 bytes of the previous image's output; `ra6m5_TFM_flih_L3_gcc` produced nothing on its first attempt and nine secure suites on its second; all seventeen RA6M5 launches pass
+
+### The decision
+
+The flash session keeps the core halted after programming, sleeps while the capture attaches,
+and then starts the core itself with `g` before closing. A cycle that produces no usable
+capture, or whose flashing failed, is run again, up to three attempts.
+
+### What this corrects in D171
+
+[D171] has the capture attaching to a core halted at its reset vector. The intent was right
+and the mechanism was not: a J-Link session releases the core when it closes, so the core was
+started by `exit`, at a moment nothing could observe or wait on. Whether a capture survived
+was then a race against how fast the firmware printed, which is why results were intermittent
+rather than wrong in a steady way. Both waits are now on markers the tools print: the session
+echoing `sleep`, which means programming is done and the core is held, and the logger's
+`Getting RTT data from target`.
+
+### Why a retry and not a fix
+
+The probe link itself drops occasionally. One session failed mid-erase with a DAP error, and a
+capture has attached cleanly and read nothing. Neither is a result, and neither is caused by
+anything the port does, so a cycle that ends that way is repeated rather than reported. A test
+failure is a result and is never retried. Flashing is now checked for failure in its own output
+rather than trusted to the exit code, which was zero on the session that failed to erase.
+
+### The RA6M5 set
+
+Seventeen launches, every one from a RASC solution build, each capture from a session carrying
+the offset clearing of [D172] and the hold above.
+
+| Configuration | GNUARM | IAR |
+|---|---|---|
+| isolation 1, SFN | 8 secure, 7 non-secure | 8 secure, 7 non-secure |
+| isolation 1, IPC | 9 secure, 7 non-secure | no tree exists |
+| isolation 2 | 9 secure, 7 non-secure | 9 secure, 7 non-secure |
+| isolation 3 | 9 secure, 7 non-secure | 9 secure, 7 non-secure |
+| PSA Arch crypto | 63 of 64, 1 skipped | 63 of 64, 1 skipped |
+| PSA Arch storage | 11 of 17, 6 skipped | 11 of 17, 6 skipped |
+| PSA Arch attestation | pass | pass |
+| secure-service smoke | not built | pass |
+
+The isolation level and the model in that table are read from each log, not from the launch
+name. The two toolchains produce logs of identical length for every configuration they share,
+which is worth stating because it is the only independent check that both run the same suites
+to the same end.
+
+### Not scoped
+
+Why the probe link drops. It is a bench matter, not a port one, and the retry covers it. The
+six skips in the PSA Arch storage suite and the one in crypto are the suites' own, and are not
+read as passes.

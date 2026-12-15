@@ -8,29 +8,65 @@ the [DECISIONS.md](DECISIONS.md) entry that recorded it.
 ## How to read this
 
 "Pass" means both the secure and non-secure suites completed with zero failures and both logs
-were read back; partial captures are labelled in the cell. Suite counts differ between
-isolation-1 trees (14–15) and isolation-2/3 trees (9 + 7). PSA Arch tallies read pass / fail /
-skip.
+were read back; partial captures are labelled in the cell. Counts read as secure +
+non-secure: on RA6M5 they are 8 + 7 at isolation 1 with SFN, and 9 + 7 for every other
+configuration. The RA8M2 cells record a verdict without counts. PSA Arch tallies read pass /
+fail / skip.
+
+### What makes a result citable
+
+Every RA6M5 cell below was captured by `scripts/hw_run.py` under the rules that follow. A cell
+from an earlier capture is not comparable.
+
+- The RTT offsets are cleared at a halted core, so no log can carry the previous run's output
+  ([D172]).
+- The flashing session holds the core until the capture has attached, then starts it ([D173]).
+- A log counts as complete only when it carries both its own start marker and its
+  end-of-suites marker.
+- A block that boots and runs no tests reads `NO TESTS`. That is the correct result for the
+  secure half of a PSA Arch run, which has no secure suites.
+
+Two bench faults are repeated rather than recorded, because neither comes from the port: the
+probe link drops mid-erase, and a capture attaches cleanly and reads nothing. A cycle that ends
+either way is repeated, up to three attempts. A test failure is a result and is never repeated.
+**The flashing session exits 0 even when erasing fails**, so its own output is read for the
+failure rather than its exit code ([D173]).
 
 ---
 
 ## 1. TF-M regression suite (`tf-m-tests`), by isolation level
 
-**The L1 + SFN column is the configuration the build scripts produce, and every cell in it
-predates the isolation-HAL move.** Those runs are marked `pass (pre-change)`. They did pass, but
+**The L1 + SFN column is the configuration the build scripts produce.** Every cell in it
+predated the isolation-HAL move. Both RA6M5 cells have since been re-run against the current
+tree ([D173]); the RA8M2 cells are still marked `pass (pre-change)`. Those runs did pass, but
 against a secure image whose isolation HAL was compiled into `platform_s` rather than `tfm_spm`.
-The L2 and L3 cells were re-run after the move. Nothing in the shipped default
-configuration has been through a hardware regression since.
+
+Every RA6M5 cell below rests on a capture taken under the rules above ([D172], [D173]). The
+counts are from logs whose isolation level and process model were read out of the log itself.
+The two toolchains produce logs of identical length for every configuration they share, which
+is the only independent check that both run the same suites to the same end ([D173]).
 
 | | L1 + SFN | L1 + IPC | L2 | L3 |
 |---|---|---|---|---|
-| RA6M5 GNUARM | pass (pre-change) ([D067], [D091]) | secure only ([D122]) | pass ([D113]), re-confirmed post-move ([D122]) | pass ([D114]), re-confirmed post-move ([D123] §1) |
-| RA6M5 IAR | pass (pre-change) ([D070], [D072]) | no tree exists | secure reported, not captured ([D123] §2) | pass ([D124]) |
+| RA6M5 GNUARM | pass, 8 secure + 7 non-secure ([D173]) | pass, 9 + 7 ([D173]) | pass, 9 + 7 ([D173]) | pass, 9 + 7 ([D173]) |
+| RA6M5 IAR | pass, 8 secure + 7 non-secure ([D173]) | no tree exists | pass, 9 + 7 ([D173]) | pass, 9 + 7 ([D173]) |
 | RA8M2 GNUARM | pass (pre-change) ([D095]) | pass ([D116] §1) | pass ([D115] §1) | secure partial ([D115] §1), non-secure pass ([D116] §3) |
 | RA8M2 IAR | pass (pre-change) ([D105]) | no tree exists | pass ([D118]) | pass ([D119]) |
 
 Two tf-m-tests crypto cases pass without testing: 1056 (P-384) self-skips off CryptoCell, so
-P-384 is untested; 1044/1045 (deterministic ECDSA) run verification only.
+P-384 is untested; 1044/1045 (deterministic ECDSA) run verification only. Both still apply to
+every cell above and are reported with the result ([D173]).
+
+### The shipped application chain
+
+`ra6m5_TFM_sce9_iar` runs the application of [GETTING_STARTED.md](GETTING_STARTED.md) §5 in
+place of `tf-m-tests`: `ns_app` and a smoke test that calls each secure service once. It
+passed, banner through `[NS] ==== ALL PASSED ====` ([D173]). One call per service, happy path
+only; it is not a suite.
+
+Two RA6M5 launches did not run, because neither tree is built and `hw_run.py` refuses a launch
+whose images are absent: `ra6m5_TFM_sce9_gcc` and `ra6m5_TFM_swCrypto_gcc`. The RA8M2
+application chain has never run on hardware.
 
 ---
 
@@ -43,9 +79,14 @@ Runs used the `psa-arch-tests` fork at tag `renesas-ra-tfm-2.2.0`
 
 | Suite | RA6M5 GCC | RA6M5 IAR | RA8M2 GCC | RA8M2 IAR |
 |---|---|---|---|---|
-| crypto (64 tests) | 63 / 0 / 1 ([D046]) | 63 / 0 / 1 ([D046]) | 62 / 1 / 1 ([D097], [D099]) | 62 / 1 / 1 ([D104]) |
-| attestation | 1 / 0 / 0 ([D046]) | 1 / 0 / 0 ([D046]) | 1 / 0 / 0 — see §7 | 1 / 0 / 0 ([D105]) |
-| storage, ITS + PS (17 tests) | 11 / 0 / 6 ([D046]) | 11 / 0 / 6 ([D046]) | 11 / 0 / 6 ([D097]) | 11 / 0 / 6 ([D105]) |
+| crypto (64 tests) | 63 / 0 / 1 ([D046], re-run [D173]) | 63 / 0 / 1 ([D046], re-run [D173]) | 62 / 1 / 1 ([D097], [D099]) | 62 / 1 / 1 ([D104]) |
+| attestation | 1 / 0 / 0 ([D046], re-run [D173]) | 1 / 0 / 0 ([D046], re-run [D173]) | 1 / 0 / 0 — see §7 | 1 / 0 / 0 ([D105]) |
+| storage, ITS + PS (17 tests) | 11 / 0 / 6 ([D046], re-run [D173]) | 11 / 0 / 6 ([D046], re-run [D173]) | 11 / 0 / 6 ([D097]) | 11 / 0 / 6 ([D105]) |
+
+The six RA6M5 cells were re-run on 2026-12-15 against the current tree: crypto and storage
+returned the same tallies, and attestation passed ([D173]). The secure half of each of those runs reads `NO TESTS`, which is correct:
+these suites run from the non-secure side. The skips are the suites' own and are not read as
+passes.
 
 **Isolation 3 was configured, not enforced, in these runs:** the level-3 MPU table was not
 exercised (first exercised by the §1 L3 runs).
@@ -64,8 +105,8 @@ exercised (first exercised by the §1 L3 runs).
 
 | | FLIH | SLIH |
 |---|---|---|
-| RA6M5 GNUARM | pass at L1 ([D070], [D072]), and at L1+IPC, L2 and L3 as part of §1 | pass at L1 only ([D072]) |
-| RA6M5 IAR | pass at L1 ([D070], [D072]), and at L2 and L3 as part of §1 | pass at L1 only ([D072]) |
+| RA6M5 GNUARM | pass at L1 ([D070], [D072], re-run [D173]), and at L1+IPC, L2 and L3 as part of §1 | pass at L1 only ([D072], re-run [D173]) |
+| RA6M5 IAR | pass at L1 ([D070], [D072], re-run [D173]), and at L2 and L3 as part of §1 | pass at L1 only ([D072], re-run [D173]) |
 | RA8M2 GNUARM | pass at every level in §1 | **never run** |
 | RA8M2 IAR | pass at every level in §1 | **never run** |
 
@@ -113,9 +154,11 @@ secure services and 5/5 non-secure regression suites — predate the isolation-H
 
 ## 7. Results without a full capture
 
-Secure half only: RA6M5 GNU L1+IPC and its L2 post-move re-run. Secure half reported, not
-captured: RA6M5 IAR L2. Secure half partial: RA8M2 GNU L3. No log entry behind the figure: RA8M2
-GCC PSA Arch attestation 1/0/0.
+Secure half partial: RA8M2 GNU L3. No log entry behind the figure: RA8M2 GCC PSA Arch
+attestation 1/0/0.
+
+The three RA6M5 entries that stood here are closed. GNU L1+IPC, GNU L2 and IAR L2 all have both
+halves captured ([D173]).
 
 ## 8. A defect no suite reaches
 
