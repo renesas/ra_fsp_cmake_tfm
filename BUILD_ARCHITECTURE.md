@@ -112,13 +112,13 @@ platform_bl2
 
 | Target | ra6m5 | ra8m2 | Sources added |
 |---|---|---|---|
-| `platform_s` | 356 | 496 | Unconditional: `target_cfg.c`, `tfm_hal_platform.c`, `tfm_peripherals_def.c`, `attest_hal.c`, `cmsis_drivers/Driver_Flash.c`, `sce_trng.c`, `ra_sce_init.c`, `<part>_layout_checks.c`. Under FLIH/SLIH: `tfm_hal_nvic.c`, `tfm_timer0_irq.c` (`plat_test.c` stays in `tfm_sprt`). RTT off: `Driver_USART.c` |
-| `tfm_sprt` | 409 | 546 | `plat_test.c` under FLIH/SLIH, with `platform_s`'s include list scoped to that one file, because `tfm_sprt` links into every partition |
-| `tfm_spm` | 461 | 589 | `ext/common/tfm_hal_isolation_v8m.c` — the upstream file. **Do not move it back to `platform_s`**; see §6 |
-| `tfm_s` | 516 | 640 | `startup_<part>.c` |
-| `platform_bl2` | 609 | 733 | `target_cfg.c`, `tfm_hal_platform.c` (for `__STACK_SEAL`), `cmsis_drivers/Driver_Flash.c`, plus RTT or USART stdout. Built with `<PART>_BUILDING_BL2` and no `_RA_TZ_`: BL2 is a flat build |
-| `bl2` | 632 | 755 | `startup_<part>.c`, `bl2_option_setting.c` (the OFS emitter). `bl2_boot_hal.c`: under `CRYPTO_HW_ACCELERATOR` on ra6m5; unconditional on ra8m2, where it enables the SAU. `ra_sce_init.c`: under the accelerator on both |
-| `tfm_ns` | 934 | 1075 | Only under `<PART>_NS_IN_SPE_BUILD` (OFF): `rtt/SEGGER_RTT.c`, `rtt/rtt_ns_init.c` |
+| `platform_s` | 356 | 504 | Unconditional: `target_cfg.c`, `tfm_hal_platform.c`, `tfm_peripherals_def.c`, `attest_hal.c`, `cmsis_drivers/Driver_Flash.c`, `sce_trng.c`, `ra_sce_init.c`, `<part>_layout_checks.c`. Under FLIH/SLIH: `tfm_hal_nvic.c`, `tfm_timer0_irq.c` (`plat_test.c` stays in `tfm_sprt`). RTT off: `Driver_USART.c` |
+| `tfm_sprt` | 409 | 554 | `plat_test.c` under FLIH/SLIH, with `platform_s`'s include list scoped to that one file, because `tfm_sprt` links into every partition |
+| `tfm_spm` | 461 | 597 | `ext/common/tfm_hal_isolation_v8m.c` — the upstream file. **Do not move it back to `platform_s`**; see §6 |
+| `tfm_s` | 516 | 648 | `startup_<part>.c` |
+| `platform_bl2` | 609 | 741 | `target_cfg.c`, `tfm_hal_platform.c` (for `__STACK_SEAL`), `cmsis_drivers/Driver_Flash.c`, plus RTT or USART stdout. Built with `<PART>_BUILDING_BL2` and no `_RA_TZ_`: BL2 is a flat build |
+| `bl2` | 632 | 763 | `startup_<part>.c`, `bl2_option_setting.c` (the OFS emitter). `bl2_boot_hal.c`: under `CRYPTO_HW_ACCELERATOR` on ra6m5; unconditional on ra8m2, where it enables the SAU. `ra_sce_init.c`: under the accelerator on both |
+| `tfm_ns` | 934 | 1083 | Only under `<PART>_NS_IN_SPE_BUILD` (OFF): `rtt/SEGGER_RTT.c`, `rtt/rtt_ns_init.c` |
 
 The default build has no `tfm_ns` target in the SPE project; `<PART>_NS_IN_SPE_BUILD` (OFF)
 exists only for boot bisection.
