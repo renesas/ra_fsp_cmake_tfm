@@ -9836,3 +9836,79 @@ Two defects this exposed in the same tool, both still open. `_FLASH_ERROR_RE` ma
 `Verification failed`, `Error while programming flash` or `Timeout while erasing sectors`, so a
 failed program still reports `flash_ok: True`. And the run opens the capture log unconditionally,
 so a logger that never attached ends the run in a `FileNotFoundError` rather than a message.
+
+---
+
+## D176 — the RA8M2 GNUARM set runs the repartitioned layout; a missing `FSP_CMAKE` silently builds the old one
+
+**Date:** 2026-12-16 · **Status:** Accepted · **Builds on:** [D174], [D175] · **Evidence:** fourteen GNUARM trees rebuilt from empty against the regenerated solution, nine launches captured, every signed image padded to the slot span
+
+### The GNUARM set
+
+The repartition of [D174] was applied to the GNUARM solution in RASC and the whole set re-run.
+`bsp_linker_info.h` is byte-identical to the IAR solution's in all three projects but for
+`RAM_BL_CPU0_S_SIZE`, `0x1200` against IAR's `0x2600`. That partition is absent from
+`solution.xml` and RASC derives it per project from each bootloader's own footprint, and the
+port ignores it: `region_defs.h` takes `BL2_DATA_*` from `RAM_CPU0_S` because the solution's
+budget is smaller than TF-M's BL2 needs.
+
+| Configuration | GNUARM |
+|---|---|
+| isolation 1, SFN | 8 secure, 7 non-secure |
+| isolation 1, IPC | 9 secure, 7 non-secure |
+| isolation 2 | 9 secure, 7 non-secure |
+| isolation 3 | 9 secure, 7 non-secure |
+| PSA Arch crypto | 63 of 64, 1 skipped |
+| PSA Arch storage | 11 of 17, 6 skipped |
+| PSA Arch attestation | pass |
+| secure-service smoke | pass |
+| update | not runnable, [D174] |
+
+No failed suites and no failed cases. Both toolchains now agree with RA6M5 on all three PSA Arch
+suites. **Crypto 216 passes here too**, which closes the last part of [D160] that [D174] left
+open: the case had failed identically under both toolchains, and it now passes under both.
+
+`ra8m2_TFM_update_gcc` refuses for the same reason as its IAR counterpart, naming
+`tfm_s_signed_secondary.bin` and `tfm_ns_signed_secondary.bin`.
+
+### Occupancy
+
+| Leg | BL2 | `tfm_s` of 555,520 | `tfm_ns` of 294,400 |
+|---|---|---|---|
+| application | 27,952 | 235,360 | 7,272 |
+| isolation 1, SFN | 34,212 | 298,984 | 107,748 |
+| isolation 1, IPC | 34,212 | 303,716 | 109,200 |
+| isolation 2 | 34,212 | 305,604 | 109,200 |
+| isolation 3 | 34,212 | 306,112 | 109,200 |
+| PSA Arch SPE | 35,656 | 238,372 | crypto 156,828, attestation 25,040, storage 38,936 |
+
+The four legs that were 5,608 bytes over sit at 54 to 55 per cent, with about 250 KB spare.
+GNUARM is the smaller of the two toolchains on the same sources, most visibly on the PSA Arch
+crypto non-secure image: 156,828 against IAR's 164,864.
+
+### A missing `FSP_CMAKE` builds the previous layout and says so only in passing
+
+Every SPE script defaults `FSP_CMAKE` to the repo root, where the committed **e2** projects
+live. Build a RASC-solution tree without exporting it and nothing fails: the images link
+cleanly against whatever partitioning the last e2 build of that project left in
+`<project>/Debug/`, which here is the pre-repartition layout. The first symptom would be on
+hardware.
+
+What makes it visible at all is one configure line, because `fsp_layout_dir()` names its source:
+
+```
+-- RA8M2: layout from C:/.../fsp_cmake/ra8m2_gcc_CPU0_secure/Debug
+   - an e2 build output, so it is as old as the last e2 build of that project
+```
+
+Found by running a build script by hand to test an invocation, without the variable set. Reading
+that line, or checking that the compiled objects carry the solution's path, is the cheap check
+before trusting any tree. A build that refuses rather than falls back would be better, and is not
+done here.
+
+### Not scoped
+
+Two bench faults, both repeated rather than recorded, as [D173] prescribes. `arm-none-eabi-ranlib`
+failed once with `could not create temporary file whilst writing archive: Permission denied`
+while two builds ran at once; the leg rebuilt clean on its own with no errors. The probe link
+dropped on the isolation 2 and isolation 3 runs, one retry each, both then complete.
