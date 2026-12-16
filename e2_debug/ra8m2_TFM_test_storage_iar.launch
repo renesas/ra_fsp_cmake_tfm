@@ -35,7 +35,7 @@
         <listEntry value="CPU1|disabled"/>
     </listAttribute>
     <listAttribute key="com.renesas.cdt.launch.dsf.downloadImages">
-        <listEntry value="|true|true|true|0|true|No core|INTERNAL_MEMORY||false"/>
+        <listEntry value="C:\b\m2icry\bin\bl2.elf|true|true|true|0|true|No core|INTERNAL_MEMORY||false"/>
         <listEntry value="C:\b\m2icry\bin\tfm_s_signed.bin|true|false|false|2068000|true|No core|INTERNAL_MEMORY||true"/>
         <listEntry value="C:\b\m2icry\bin\tfm_s.axf|true|false|true|0|true|No core|INTERNAL_MEMORY||false"/>
         <listEntry value="C:\b\m2isto\bin\tfm_ns_signed.bin|true|false|false|120B0000|true|No core|INTERNAL_MEMORY||true"/>
