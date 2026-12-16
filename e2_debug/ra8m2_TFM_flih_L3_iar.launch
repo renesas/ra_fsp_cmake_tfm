@@ -36,7 +36,7 @@
     </listAttribute>
     <listAttribute key="com.renesas.cdt.launch.dsf.downloadImages">
         <listEntry value="C:\b\m2il3\build-spe\bin\bl2.elf|true|true|true|0|true|No core|INTERNAL_MEMORY||false"/>
-        <listEntry value="C:\b\m2il3\build-spe\bin\tfm_s_signed.bin|true|false|false|2068000|true|No core|INTERNAL_MEMORY||true"/>
+        <listEntry value="C:\b\m2il3\build-spe\bin\tfm_s_signed.bin|true|false|false|2028000|true|No core|INTERNAL_MEMORY||true"/>
         <listEntry value="C:\b\m2il3\build-spe\bin\tfm_s.axf|true|false|true|0|true|No core|INTERNAL_MEMORY||false"/>
         <listEntry value="C:\b\m2il3ns\bin\tfm_ns_signed.bin|true|false|false|120B0000|true|No core|INTERNAL_MEMORY||true"/>
         <listEntry value="C:\b\m2il3ns\bin\tfm_ns.axf|true|false|true|0|true|No core|INTERNAL_MEMORY||false"/>
