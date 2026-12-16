@@ -261,10 +261,10 @@ def flash_commands(launch, rtt_addrs=(), erase_limit=None):
     erase_limit is the last secure-alias address the erase may touch, or None for a chip
     erase. J-Link registers one bank across the whole array at the secure alias, so on a
     partitioned part a chip erase walks addresses that answer only on the non-secure alias
-    and spends about 33 seconds per 32 KB sector failing to erase each one - 42 sectors of it
-    on RA8M2, which reads as a hang rather than an error. Erasing only as far as the boundary
-    still covers BL2, the ITS/PS backing region, the secure slots and the NSC, and each
-    loadfile then erases the sectors it programs.
+    and spends about 33 seconds per 32 KB sector failing to erase each one - at most ten of
+    them on RA8M2's 1 MB MRAM, which reads as a hang rather than an error. Erasing only as
+    far as the boundary still covers BL2, the ITS/PS backing region, the secure slots and
+    the NSC, and each loadfile then erases the sectors it programs.
 
     What this does NOT erase is the non-secure secondary slot: J-Link reports no bank within
     any range given at the non-secure alias, so `erase` cannot reach it and nothing is loaded

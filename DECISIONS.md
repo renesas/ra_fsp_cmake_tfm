@@ -9982,3 +9982,44 @@ RASC generates a `README.md` in each project and solution directory, so 16 more 
 tracked. `build_doc_html.py` renders only top-level documents, so they do not reach
 `docs/learning/ref/`. They name the build presets `Debug` and `Release`, which do not exist in
 the emitted set; GETTING_STARTED §4 already records that, and the generated file is left alone.
+
+## D178 — RA8M2 has 1 MB of MRAM; D175's sector count and its reading of the saturated field are wrong
+
+**Date:** 2026-12-16 · **Status:** Accepted · **Corrects:** [D175] · **Builds on:** [D073], [D075], [D175] · **Evidence:** RA8M2_SOLUTION names the device as R7KA8M2JF with 1 MB of MRAM, and the generated `bsp_linker_info.h` partition map runs from `0x02000000` to the non-secure alias of `0x00100000` with every 32 KB block allocated
+
+### What is wrong
+
+[D175] says a chip erase walks "42 such sectors" above the boundary and so spends "roughly 23
+minutes" before it gives up, and that the saturated `CFSAMONA` field puts the start of
+non-secure MRAM "past the end of the 2 MB array". Both rest on an array this part does not have.
+The device has 1 MB. With the boundary at 704 KB there are ten 32 KB sectors above it, not
+forty-two, so the walk costs about five and a half minutes at the measured 33 seconds a sector.
+
+Forty-two is `(2048 - 704) / 32`. It was arithmetic on an assumed array size, presented in the
+same paragraph as two timings that were measured. Nothing in the record separated them.
+
+### What the measurement still shows
+
+Unchanged, because neither figure depended on the size of the array:
+
+- `erase 0x02090000 0x0209FFFF`, below the boundary, 0.314 s, sectors deleted.
+- `erase 0x020B0000 0x020BFFFF`, one sector above it, 33.115 s, `Timeout while erasing sectors`.
+- A chip erase reads as a hang rather than an error.
+- `erase` answers `No Flash bank within given address range` at the non-secure alias.
+
+The mechanism [D175] gives is also unchanged: above the boundary those addresses answer only on
+the non-secure alias ([D073]), so the RAMCode faults. The decision it took, erasing to the
+boundary read from `CFSAMONA`, follows from the mechanism and not from the count.
+
+### What was not captured
+
+Whether J-Link registers its bank across the whole 1 MB. The accepted range at `0x020B0000`
+proves only that the bank reaches past the boundary. The J-Link console output of those sessions
+was not kept, so the comment in `flash_commands` now says at most ten sectors rather than ten.
+
+### The saturated field
+
+`0x00FF8000` is `CFS2` at `0x1FF`, which in 32 KB units is 16,352 KB. It is the largest value
+the field can hold and it is far outside any RA8M2 array, so reading it as "the end of the array"
+was never right whatever the size. It means the field is unprogrammed. The tool tests for the
+saturated value itself, which is what [D175] implemented and what this entry leaves alone.

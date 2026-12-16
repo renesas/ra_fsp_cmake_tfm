@@ -6,10 +6,10 @@
 
 | | |
 |---|---|
-| Entries | **177** |
-| Standing | **161** |
+| Entries | **178** |
+| Standing | **162** |
 | Superseded | **16** |
-| Standing but corrected on some point | **47** |
+| Standing but corrected on some point | **48** |
 | Standing, but the question they left open is closed | **7** |
 | Supersede lineages | **12** |
 
@@ -36,13 +36,13 @@ A later entry **supersedes** an earlier one: same question, newer answer. Citing
 
 ---
 
-## Standing (161)
+## Standing (162)
 
 Nothing supersedes these. The title is the position. Where a later entry corrects one, the correction is named - the entry stands apart from that. **Where the Closed by column is filled, read the status as historical:** the entry describes a problem that a later entry shut, so its own "Open" or "Provisional" is no longer true.
 
 Accepted as written, with nothing later correcting or closing them - read the entry in [DECISIONS.md](DECISIONS.md) for the position:
 
-`D004` `D005` `D006` `D007` `D010` `D011` `D012` `D013` `D015` `D016` `D017` `D018` `D019` `D020` `D021` `D022` `D023` `D024` `D025` `D026` `D027` `D028` `D030` `D032` `D033` `D034` `D038` `D043` `D044` `D045` `D046` `D048` `D049` `D050` `D051` `D053` `D054` `D055` `D056` `D057` `D058` `D059` `D060` `D061` `D062` `D063` `D064` `D066` `D067` `D068` `D069` `D070` `D071` `D072` `D073` `D074` `D076` `D077` `D078` `D080` `D081` `D086` `D088` `D089` `D092` `D096` `D100` `D101` `D103` `D105` `D106` `D109` `D118` `D127` `D131` `D133` `D134` `D135` `D137` `D138` `D139` `D141` `D142` `D145` `D146` `D147` `D148` `D149` `D150` `D151` `D152` `D155` `D156` `D160` `D161` `D162` `D163` `D164` `D165` `D168` `D172` `D173` `D174` `D175` `D176` `D177`
+`D004` `D005` `D006` `D007` `D010` `D011` `D012` `D013` `D015` `D016` `D017` `D018` `D019` `D020` `D021` `D022` `D023` `D024` `D025` `D026` `D027` `D028` `D030` `D032` `D033` `D034` `D038` `D043` `D044` `D045` `D046` `D048` `D049` `D050` `D051` `D053` `D054` `D055` `D056` `D057` `D058` `D059` `D060` `D061` `D062` `D063` `D064` `D066` `D067` `D068` `D069` `D070` `D071` `D072` `D073` `D074` `D076` `D077` `D078` `D080` `D081` `D086` `D088` `D089` `D092` `D096` `D100` `D101` `D103` `D105` `D106` `D109` `D118` `D127` `D131` `D133` `D134` `D135` `D137` `D138` `D139` `D141` `D142` `D145` `D146` `D147` `D148` `D149` `D150` `D151` `D152` `D155` `D156` `D160` `D161` `D162` `D163` `D164` `D165` `D168` `D172` `D173` `D174` `D176` `D177` `D178`
 
 The rest carry a status, a correction or a closure:
 
@@ -103,6 +103,7 @@ The rest carry a status, a correction or a closure:
 | `D169` | 2026-12-14 | the console moves to UART upstream; RTT is a bench workaround, not a design choice | **Provisional** | `D170`, `D171` | — |
 | `D170` | 2026-12-15 | a hardware capture is two full cycles, one per RTT block | Accepted | `D171` | — |
 | `D171` | 2026-12-15 | the capture attaches to a halted core; the buffer is never relied on | Accepted | `D172`, `D173` | — |
+| `D175` | 2026-12-16 | a chip erase stalls above the RDPM boundary; the erase ceiling is read from CFSAMONA | Accepted | `D178` | — |
 
 ---
 
