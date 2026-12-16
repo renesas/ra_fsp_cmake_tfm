@@ -9664,3 +9664,175 @@ to the same end.
 Why the probe link drops. It is a bench matter, not a port one, and the retry covers it. The
 six skips in the PSA Arch storage suite and the one in crypto are the suites' own, and are not
 read as passes.
+
+---
+
+## D174 — the RA8M2 secondary slots shrink to one sector, and the upgrade path goes with them
+
+**Date:** 2026-12-16 · **Status:** Accepted · **Builds on:** [D073], [D106], [D160] · **Evidence:** eight IAR trees rebuilt against the regenerated solution and run on silicon; `bootutil` read for the zero-size case; `CFSAMONA` confirmed at `0x000B0000` before the runs
+
+### The decision
+
+Image 0's and image 1's secondary slots are one `0x8000` erase sector each, and the space they
+gave up goes to the primaries. The port no longer asserts that a secondary matches its primary
+in size; it asserts a floor of one erase sector. `ra8m2_layout_checks.c` carries the reasoning
+and a `TODO` to restore the equal-size check.
+
+The cause of the pressure was traced first: FSP superproject `f8a7fea3ca` enables RSA-2048
+plaintext keygen for RSIP-E50D in `rm_psa_crypto/rsa_alt_process.c`, which makes a 12,356-byte
+primitive reachable that `--gc-sections` had been dropping. In the previous pack
+`HW_SCE_RSA_2048KeyGenerate` is a 4-byte stub; in 6.7.0 it is `0x8c` and reaches the primitive.
+The secure images grew about 19 KB as a result.
+
+Setting `MBEDTLS_RSA_ALT` to 0 would also have fitted the images and was rejected: it drops
+hardware RSA on a part whose crypto accelerator is the thing under test. The pack change is also
+what closes [D160] — crypto test 216 `psa_generate_key with RSA 2048 Keypair` now passes.
+
+### Why one sector and not none
+
+A zero-length secondary looks adequate on paper and is not. BL2 reads the secondary header
+before it decides a swap type, and `flash_area_read()` rejects every read of a zero-length
+area. The header buffer then keeps whatever `boot_data` held, which is neither the image magic
+nor the erased value, so `boot_check_header_erased()` reports the slot as populated and
+validation proceeds on reads that cannot succeed. Three points in `bootutil` tolerate the
+failure, and the one `assert` on that path is behind `MCUBOOT_OVERWRITE_ONLY`, so it is dead
+here — but the exit depends on `NDEBUG` and on a tolerated error, not on a correct answer. One
+real sector reads back erased and ends the path at its first step.
+
+### What it costs
+
+**This port cannot install an update.** A `0x7E00` secondary cannot hold a `0x87A00` image.
+`ra8m2_TFM_update_iar` refuses to flash, correctly: it names
+`tfm_s_signed_secondary.bin` and `tfm_ns_signed_secondary.bin`, which `scripts/sign_secondary.py`
+produces as a separate bring-up step and which have not been regenerated since the repartition.
+Regenerating them would not help, because a `0x8000` slot cannot hold a `0x87A00` image whatever
+it is signed against. TEST_RESULTS.md section 4 is
+now historical, and its IAR line records `br_image_off 0x68000` — the old secure slot offset —
+which dates it to the previous layout.
+
+This is reversible, and the OSPI work is where it reverses: moving the non-secure slots to
+external flash removes the pressure that shrank the secondaries.
+
+### The layout
+
+| Region | Start | Size |
+|---|---|---|
+| `FLASH_BL_CPU0_S` | `0x02000000` | `0x10000` |
+| `DF_EMULATION` | `0x02010000` | `0x10000` |
+| `__BL_0_S_H` / `__BL_0_S_I` | `0x02020000` | `0x200` / `0x7E00` |
+| `__BL_0_P_H` | `0x02028000` | `0x200` |
+| `FLASH_CPU0_S` | `0x02028200` | `0x87A00` |
+| `FLASH_CPU0_C` | `0x020AFC00` | `0x400` |
+| `__BL_1_P_H` | `0x120B0000` | `0x200` |
+| `FLASH_CPU0_N` | `0x120B0200` | `0x47E00` |
+| `__BL_1_S_H` / `__BL_1_S_I` | `0x120F8000` | `0x200` / `0x7E00` |
+
+The security boundary is unchanged at `0x0B0000`, so the RDPM values of [D074] still hold:
+Code Secure 703, Code NSC 1, Data Secure 0, SRAM Secure 935, SRAM NSC 1, SiP Flash Secure 0, all
+KB. The regenerated IAR solution also closes [D074]'s provisioning hazard: `RAM_CPU0_C` is now
+`0x220E9C00` size `0x400` in all three projects, where it had been `0x220E9F80` size `0x80`,
+which RDPM cannot express.
+
+### Occupancy
+
+| Tree | Image | Before | Now |
+|---|---|---|---|
+| `m2iflih` | `tfm_s` | 5,608 over | 295,596 of 555,520 |
+| `m2il2` | `tfm_s` | over | 302,176 of 555,520 |
+| `m2il3` | `tfm_s` | over | 302,592 of 555,520 |
+| `m2icryns` | `tfm_ns` | 1,196 over | 164,864 of 294,400 |
+
+`imgtool` pads a signed image to the whole slot span, so `tfm_s_signed.bin` is 557,056 (`0x88000`)
+and `tfm_ns_signed.bin` 294,912 (`0x48000`). Those are the spans, not overflows; the figures
+above are the image regions inside them.
+
+### The RA8M2 IAR set
+
+Eight launches, every tree from the regenerated RASC solution, every capture through
+`scripts/hw_run.py`.
+
+| Configuration | IAR |
+|---|---|
+| isolation 1, SFN | 8 secure, 7 non-secure |
+| isolation 2 | 9 secure, 7 non-secure |
+| isolation 3 | 9 secure, 7 non-secure |
+| PSA Arch crypto | 63 of 64, 1 skipped |
+| PSA Arch storage | 11 of 17, 6 skipped |
+| PSA Arch attestation | pass |
+| secure-service smoke | pass |
+| update | not runnable, see above |
+
+No failed suites and no failed cases. The three PSA Arch figures match RA6M5's in [D173] exactly,
+which is the only independent check that the suites run to the same end on both parts. The six
+storage skips are 411, 412, 413, 415, 416 and 417, the optional `set_extended` and `create` API
+group, all Skip Code `0x2b`; the crypto skip is 252 `psa_sign_message`, Skip Code `0x2d`. Both
+are the suites' own and are not read as passes.
+
+### Not scoped
+
+The GCC solution. It is unchanged and its four regression trees are still 5,608 bytes over, by
+choice: the repartition was validated on one toolchain first.
+
+---
+
+## D175 — a chip erase stalls above the RDPM boundary; the erase ceiling is read from CFSAMONA
+
+**Date:** 2026-12-16 · **Status:** Accepted · **Builds on:** [D073], [D074], [D076] · **Corrects:** [D075] · **Evidence:** two ranged erases either side of the boundary, 0.314 s against 33.115 s; `CFSAMONA` read before and after provisioning
+
+### The measurement
+
+Both commands in one J-Link session, on a provisioned part:
+
+```
+J-Link>erase 0x02090000 0x0209FFFF     0.314s   Flash sectors within Range deleted
+J-Link>erase 0x020B0000 0x020BFFFF    33.115s   Timeout while erasing sectors
+                                                @0x020B0000, RAMCode did not respond in time
+```
+
+J-Link registers one bank across the whole array at the secure alias. Above the boundary those
+addresses answer only on the non-secure alias ([D073]), so the RAMCode faults and each 32 KB
+sector costs about 33 seconds. There are 42 such sectors on this layout, so a chip erase spends
+roughly 23 minutes before it gives up. It reads as a hang, not as an error.
+
+`erase` cannot reach the other alias either: it answers `No Flash bank within given address
+range` for both `0x120B0000` and `0x12000000`. Only `loadfile` reaches that bank.
+
+### The decision
+
+`scripts/hw_run.py` erases to the boundary rather than erasing the chip, and takes the boundary
+from the device. `provisioned_ns_boundary()` runs a pre-flight session that halts the core and
+reads `CFSAMONA`; `launch_ns_boundary()` derives the same number from the launch's own load
+addresses; a disagreement is refused. That is [D076]'s "partitioned to a different profile"
+hazard, which nothing at build time can see. The register is read rather than cached for the
+same reason the RTT addresses are read from the `.axf`.
+
+A launch with no load address at or above `BSP_FEATURE_TZ_NS_OFFSET` has one alias and keeps the
+chip erase, so RA6M5 is untouched.
+
+### What CFSAMONA reads when nothing is programmed
+
+[D075] predicted `0x00100000` for a wholly secure part. It reads `0x00FF8000` — the `CFS2` field
+saturated, putting the start of non-secure MRAM past the end of the 2 MB array. The meaning is
+the one [D075] described and the value is not, so the tool tests for the saturated field.
+
+Unprovisioned, the symptom appears twice and neither instance names the cause. Programming the
+non-secure image produced twelve `Timeout while calculating CRC` errors, a 120-second compare
+and `Verification failed @ address 0x120B0000`, after which the slot read back erased although
+J-Link reported `Program: 1.186s`. The secure image then booted to isolation 3 and took a
+HardFault at the hand-off, `BFSR 0x82`, `BFAR 0x120B0200`. The debug port reads that alias
+either way, which is what makes the state easy to misread: `mem32` returns the right bytes while
+the CPU cannot fetch them.
+
+### What is still not erased
+
+The non-secure secondary slot. `erase` cannot address that bank by range and nothing is loaded
+there to clear it in passing, so a run inherits whatever the previous one left. It is erased at
+the time of writing. The claim in `hw_run.py` that every capture is a first boot still holds for
+ITS, PS and the NV counters, which live in `DF_EMULATION` inside the secure span.
+
+### Not scoped
+
+Two defects this exposed in the same tool, both still open. `_FLASH_ERROR_RE` matches none of
+`Verification failed`, `Error while programming flash` or `Timeout while erasing sectors`, so a
+failed program still reports `flash_ok: True`. And the run opens the capture log unconditionally,
+so a logger that never attached ends the run in a `FileNotFoundError` rather than a message.
