@@ -40,9 +40,10 @@ for each item.
    is verbose, application builds are `Debug` except RA8M2 under GNU, and the console is
    SEGGER RTT.
    [CONFIGURATION.md](CONFIGURATION.md) §9 describes a release build.
-7. **The shipped default (isolation 1, SFN) has not been re-run on hardware since the
-   isolation-HAL change.** Re-run `tf-m-tests` on your build. Firmware Update is off and
-   untested.
+7. **Firmware Update is off and untested.** The shipped default (isolation 1, SFN) has since
+   been re-run on hardware on both parts and both toolchains
+   ([TEST_RESULTS.md](TEST_RESULTS.md) §1), but the PSA Firmware Update partition has never been
+   built or run.
 8. **TF-M base is v2.2.0.** If you enable Firmware Update, advisory TFMV-9 (CVE-2025-53022)
    applies and you should move to v2.2.2 first.
 

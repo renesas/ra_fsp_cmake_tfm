@@ -63,8 +63,8 @@ branches**: `trusted-firmware-m` defaults to `add-ra6m4-support`, which carries 
 RA8M2 port.
 
 ```bat
-cd trusted-firmware-m && git checkout v0.1.0-beta.1         && cd ..
-cd ra_fsp_cmake_tfm   && git checkout v0.1.0-beta.1         && cd ..
+cd trusted-firmware-m && git checkout v0.1.0-beta.3         && cd ..
+cd ra_fsp_cmake_tfm   && git checkout v0.1.0-beta.3         && cd ..
 cd tf-m-tests         && git checkout e0a433c               && cd ..
 cd psa-arch-tests     && git checkout renesas-ra-tfm-2.2.0  && cd ..
 ```
@@ -83,14 +83,18 @@ access and is slower.
 
 ## 4. Build the e2 solution first — this is not optional
 
-The TF-M build reads two files that only an e2 studio build produces:
+The TF-M build reads two generated files, and this repository does not carry them:
 
 - `<project>/Debug/bsp_linker_info.h` — the `BSP_PARTITION_*` addresses the whole memory map
   derives from
 - `<project>/Debug/memory_regions.*`
 
 Regenerating is not enough: build the projects in e2 studio, which writes these files to `Debug/`
-(the standalone Smart Configurator does not). This prerequisite is planned to go;
+(the standalone Smart Configurator does not).
+
+The port reads the layout from a project root as readily as from `Debug/`, so a RASC-generated
+project set also satisfies it, and every result in [TEST_RESULTS.md](TEST_RESULTS.md) was captured
+from one. That is not yet a route a clone can take, because this repository ships the e2 projects;
 [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) §7.
 
 1. In e2 studio, `File → Import → Existing Projects into Workspace`, and select the

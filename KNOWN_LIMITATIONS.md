@@ -39,15 +39,16 @@ These are turned off in the accelerator configuration for both engines
 | `PSA_WANT_ECC_SECP_R1_521` | RA6M5: SCE9 has no procedure. RA8M2: RSIP-E50D supports it; it is disabled by configuration and costs about 23 KB of secure code. To enable, delete the `#undef` in `rsip_e50d/crypto_accelerator_config.h` and re-run the PSA Arch crypto suite |
 | `PSA_WANT_ECC_MONTGOMERY_255` | as P-521: impossible on RA6M5, disabled by configuration on RA8M2 |
 
-**RSA-2048 key generation is unavailable on RA8M2** (PSA Arch crypto test 216). Both key
-formats are closed, for unrelated reasons:
+**RSA-2048 plaintext key generation works on RA8M2 as of FSP 6.7.0**, and PSA Arch crypto test
+216 passes on both toolchains. FSP superproject `f8a7fea3ca` added
+`BSP_FEATURE_RSIP_RSIP_E50D_SUPPORTED` to the guards in `rsa_alt_process.c`, which until then
+admitted only SCE7, SCE9 and RSIP-E51A.
 
-- Plaintext: FSP's `rsa_alt_process.c` permits plaintext RSA keygen only on SCE7, SCE9 and
-  RSIP-E51A. The guard is on `BSP_FEATURE_RSIP_*_SUPPORTED` - silicon, not configuration.
-- Wrapped: a wrapped key reaches the engine only under `MBEDTLS_PSA_CRYPTO_ACCEL_DRV_C`, and
-  nothing in this port defines it. FSP generates that macro into `ra_cfg/arm/mbedtls/config.h`,
-  which TF-M does not compile. `rsip_e50d_fsp_cfg.h` also holds every `PSA_CRYPTO_CFG_*_FORMAT`
-  at plaintext, so the wrapped entries of the engine lookup tables are not even built.
+The wrapped-key format is still closed. A wrapped key reaches the engine only under
+`MBEDTLS_PSA_CRYPTO_ACCEL_DRV_C`, and nothing in this port defines it. FSP generates that macro
+into `ra_cfg/arm/mbedtls/config.h`, which TF-M does not compile. `rsip_e50d_fsp_cfg.h` also holds
+every `PSA_CRYPTO_CFG_*_FORMAT` at plaintext, so the wrapped entries of the engine lookup tables
+are not even built.
 
 A vendor-defined key type therefore returns `PSA_ERROR_NOT_SUPPORTED`. Enabling the wrapped
 path takes three changes, and they have to move together: define the macro, set the wrapped bit
@@ -74,9 +75,10 @@ direct Mbed TLS callers are affected and no suite here covers them.
 
 ## 3. Boot and upgrade
 
-**The MCUboot upgrade path has run on RA8M2 only**: install confirmed on both toolchains,
-secondary erase on GCC ([TEST_RESULTS.md](TEST_RESULTS.md) §4). It has never run on RA6M5 or
-RA6E1.
+**The MCUboot upgrade path cannot run on RA8M2 in this release.** Each secondary slot is one
+erase sector, too small to hold an image, so both update launches refuse to flash. The earlier
+runs - install confirmed on both toolchains, secondary erase on GCC - were made on the previous
+layout ([TEST_RESULTS.md](TEST_RESULTS.md) §4). The path has never run on RA6M5 or RA6E1.
 
 Images signed at one `MCUBOOT_ALIGN_VAL` are rejected by a BL2 built at another; see
 [CONFIGURATION.md](CONFIGURATION.md).
@@ -161,7 +163,10 @@ Both pass on hardware; regenerating one set against the other's board changes th
 
 - **TF-M 2.3 and Mbed TLS v4**, after FSP migrates to Mbed TLS v4.1. Until then the port is TF-M
   v2.2.0 with FSP's Mbed TLS 3.6.6.
-- **RASC-generated projects.** RASC already emits an equivalent CMake project set on RA6M5;
-  debugging is unsolved, because RASC projects cannot be imported into e2 studio.
+- **RASC-generated projects.** RASC emits an equivalent CMake project set on both RA6M5 and
+  RA8M2, and the port reads its layout from either that set or an e2 `Debug/` directory. Two
+  things are unresolved: this repository still ships the e2 projects, so a clone cannot take
+  that route yet ([GETTING_STARTED.md](GETTING_STARTED.md) §4); and debugging, because RASC
+  projects cannot be imported into e2 studio.
 - **Suites never run** (Firmware Update, SLIH above isolation 1, PSA Arch Firmware Framework):
   [TEST_RESULTS.md](TEST_RESULTS.md) §9.

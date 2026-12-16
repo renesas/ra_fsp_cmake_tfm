@@ -43,17 +43,17 @@ the bounds from FSP's `flash_map.c`. Flash backend: [DESIGN.md](DESIGN.md) §4.
 | `FLASH_BL_CPU0_S` | `FLASH` | s | 0x00000 | 0x10000 | BL2 (64 KB) |
 | `DF_EMULATION` | `FLASH` | s | 0x10000 | 0x10000 | ITS + PS + NV counters (64 KB) |
 | `__BL_0_S_H` | `FLASH` | s | 0x20000 | 0x200 | image 0 secondary header |
-| `__BL_0_S_I` | `FLASH` | s | 0x20200 | 0x47E00 | image 0 secondary |
-| `__BL_0_S_T` | `FLASH` | s | 0x68000 | 0x0 | |
-| `__BL_0_P_H` | `FLASH` | s | 0x68000 | 0x200 | image 0 primary header |
-| `FLASH_CPU0_S` | `FLASH` | s | 0x68200 | 0x47A00 | secure code |
+| `__BL_0_S_I` | `FLASH` | s | 0x20200 | 0x7E00 | image 0 secondary |
+| `__BL_0_S_T` | `FLASH` | s | 0x28000 | 0x0 | |
+| `__BL_0_P_H` | `FLASH` | s | 0x28000 | 0x200 | image 0 primary header |
+| `FLASH_CPU0_S` | `FLASH` | s | 0x28200 | 0x87A00 | secure code |
 | `FLASH_CPU0_C` | `FLASH` | c | 0xAFC00 | 0x400 | NSC veneers (1 KB) |
 | `__BL_0_P_T` | `FLASH` | s | 0xB0000 | 0x0 | |
 | `__BL_1_P_H` | `FLASH_NS` | n | 0xB0000 | 0x200 | image 1 primary header |
-| `FLASH_CPU0_N` | `FLASH_NS` | n | 0xB0200 | 0x27E00 | NS code |
-| `__BL_1_P_T` | `FLASH_NS` | n | 0xD8000 | 0x0 | |
-| `__BL_1_S_H` | `FLASH_NS` | n | 0xD8000 | 0x200 | image 1 secondary header |
-| `__BL_1_S_I` | `FLASH_NS` | n | 0xD8200 | 0x27E00 | image 1 secondary |
+| `FLASH_CPU0_N` | `FLASH_NS` | n | 0xB0200 | 0x47E00 | NS code |
+| `__BL_1_P_T` | `FLASH_NS` | n | 0xF8000 | 0x0 | |
+| `__BL_1_S_H` | `FLASH_NS` | n | 0xF8000 | 0x200 | image 1 secondary header |
+| `__BL_1_S_I` | `FLASH_NS` | n | 0xF8200 | 0x7E00 | image 1 secondary |
 | `__BL_1_S_T` | `FLASH_NS` | n | 0x100000 | 0x0 | |
 
 > Two naming systems, and you need both. The name column is
@@ -65,8 +65,10 @@ the bounds from FSP's `flash_map.c`. Flash backend: [DESIGN.md](DESIGN.md) §4.
 > outright: BL2 is `FLASH_BL_CPU0_S` in the header and `FLASH_CPU0_B` in the solution; NS code is
 > `FLASH_CPU0_N` and `FLASH_NS_CPU0_N`. Map the name before editing.
 
-In 32 KB units: BL2 2, DF_EMULATION 2, secure slots 9 each, NS slots 5 each — 32 units, no
-remainder.
+In 32 KB units: BL2 2, DF_EMULATION 2, secure primary 17, NS primary 9, and one unit for each
+secondary — 32 units, no remainder. **The secondaries are deliberately one sector**, which buys
+the primaries their width and costs the upgrade path;
+[KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) §3.
 
 The secure/non-secure split is at offset `0xB0000`. `Driver_Flash.c` adds the non-secure alias
 (`FLASH_BASE_ADDRESS + BSP_FEATURE_TZ_NS_OFFSET`) to every offset at or above `MRAM_NS_BOUNDARY`,
@@ -163,15 +165,14 @@ RA6M5 has no MRAM and cannot hit this; clock-register security on both parts:
 ## Status
 
 Supported under both toolchains. [TEST_RESULTS.md](TEST_RESULTS.md) is the single record of
-what has run on this part and what has not, including the one PSA Arch crypto failure and the
-skips. Sizes at MinSizeRel: `text` for bl2 and tfm_ns, flash LOAD bytes in the region for
-tfm_s.
+what has run on this part and what has not, including the skips. No PSA Arch suite fails on this
+part. Sizes below are GNUARM at isolation 1 with SFN, the shipped default.
 
 | Image | Used | Region | Headroom |
 |---|---|---|---|
-| bl2 | 27,100 B | `0x10000` (64 KB) | 58% free |
-| tfm_s | 216,936 B | `0x47A00` (293,376 B) | 76,440 B |
-| tfm_ns | 105,944 B | `0x27E00` (163,328 B) | 35% free |
+| bl2 | 34,212 B | `0x10000` (64 KB) | 31,324 B |
+| tfm_s | 298,984 B | `0x87A00` (555,520 B) | 256,536 B |
+| tfm_ns | 107,748 B | `0x47E00` (294,400 B) | 186,652 B |
 
 The signed image always fills the slot; the code budget is the region spare above. Why, and the
 cost of each diagnostic: [CONFIGURATION.md](CONFIGURATION.md) §6.
@@ -179,13 +180,14 @@ cost of each diagnostic: [CONFIGURATION.md](CONFIGURATION.md) §6.
 ### Facts about this part that bite
 
 **Slot order is reversed for image 0.** The secure secondary at `0x02020000` sits below the
-secure primary at `0x02068000`. Image 1 is the usual way round, `0x120B0000` primary and
-`0x120D8000` secondary. So `rsp.br_image_off = 0x68000` is the primary, and anything that
+secure primary at `0x02028000`. Image 1 is the usual way round, `0x120B0000` primary and
+`0x120F8000` secondary. So `rsp.br_image_off = 0x28000` is the primary, and anything that
 computes a flash row or reads a `boot_rsp` has to account for it.
 
-**The MCUboot upgrade path runs here and only here.** Both images install from their secondary
-slots under both toolchains. The second reset reporting `Swap type: none`, which is the
-secondary having been erased, was observed under GNU only
+**The MCUboot upgrade path cannot run in this layout.** A one-sector secondary cannot hold an
+image, so both update launches refuse to flash. It did run here, and only here, before the
+repartition: both images installed from their secondary slots under both toolchains, and the
+second reset reporting `Swap type: none` was observed under GNU only
 ([KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) §3). It has never run on RA6M5.
 
 **Measured boot is on, and a passing attestation suite does not prove it works.** With
@@ -197,6 +199,6 @@ record at the start of secure RAM instead.
 
 ## Open items
 
-- RSA-2048 key generation is unavailable on RSIP-E50D in either key format (PSA Arch crypto
-  test 216): plaintext keygen is not in the driver, and the wrapped path is not built. Details:
+- Wrapped-key RSA-2048 generation is not built on RSIP-E50D. Plaintext keygen works as of FSP
+  6.7.0 and PSA Arch crypto test 216 passes. Details:
   [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) §2.
