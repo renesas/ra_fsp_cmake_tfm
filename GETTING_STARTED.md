@@ -81,21 +81,36 @@ access and is slower.
 
 ---
 
-## 4. Build the e2 solution first — this is not optional
+## 4. Choose a project set
 
-The TF-M build reads two generated files, and this repository does not carry them:
+The TF-M build reads the generated flash layout — `bsp_linker_info.h` and the
+`memory_regions`/`fsp_gen` fragments — and the repository carries two project sets that supply
+it. Pick one and point `FSP_CMAKE` at it.
 
-- `<project>/Debug/bsp_linker_info.h` — the `BSP_PARTITION_*` addresses the whole memory map
-  derives from
-- `<project>/Debug/memory_regions.*`
+**RASC CMake projects, under `rasc/` — nothing to build first.** RASC writes the layout to each
+project root when it generates, with no compile, and those copies are tracked. Set `FSP_CMAKE` to
+the solution directory and the scripts find the three projects inside it:
 
-Regenerating is not enough: build the projects in e2 studio, which writes these files to `Debug/`
-(the standalone Smart Configurator does not).
+```bat
+set FSP_CMAKE=C:/Users/<you>/Documents/GitHub/ra_fsp_cmake_tfm/rasc/ra8m2_gcc
+```
 
-The port reads the layout from a project root as readily as from `Debug/`, so a RASC-generated
-project set also satisfies it, and every result in [TEST_RESULTS.md](TEST_RESULTS.md) was captured
-from one. That is not yet a route a clone can take, because this repository ships the e2 projects;
-[KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) §7.
+Every result in [TEST_RESULTS.md](TEST_RESULTS.md) was captured from these projects.
+
+**e2 studio projects, at the top level — build them in e2 first.** This is the default when
+`FSP_CMAKE` is unset. These projects write the layout only to `<project>/Debug/`, and only a
+build puts it there; regenerating is not enough, and the standalone Smart Configurator does not
+do it.
+
+> ⚠ **The two sets are not interchangeable.** `rasc/` carries FSP `6.7.0`; the e2 projects
+> carry `6.7.0-beta0+20260925.818e720c`. The beta pack has no RSA-2048 plaintext key generation
+> for RSIP-E50D, so an e2-built RA8M2 secure image is about 19 KB smaller and **fails PSA Arch
+> crypto test 216**, which passes on the RASC set. Regenerate the e2 projects at 6.7.0 before
+> comparing results from the two routes.
+
+A project that somehow holds both a root copy and a `Debug/` copy is a configure error, not a
+silent choice: the build compares the `BSP_PARTITION_*` defines and stops if they disagree. Each
+configure reports which directory it took the layout from.
 
 1. In e2 studio, `File → Import → Existing Projects into Workspace`, and select the
    **repository root**. The solution folders hold only `solution.xml`; the projects themselves
@@ -124,16 +139,17 @@ from one. That is not yet a route a clone can take, because this repository ship
 
 If it is missing, the e2 build did not finish; every later step fails without saying why.
 
-### Building a RASC CMake solution instead
+### Rebuilding a RASC solution after a configuration change
 
-The project set is moving to RASC CMake projects, which write the layout files to the project
-root and need no e2 studio. For such a solution:
+**A clone needs none of this.** The layout files under `rasc/` are tracked, so the firmware
+builds against them as they stand. You rebuild a solution only after changing its
+configuration — adding a module, or moving the memory map. For that:
 
 ```bat
 set RASC_EXE_PATH=C:\Renesas\RA\sc_v2026-10.1_fsp_v6.7.0\eclipse\rasc.exe
 set ARM_IAR_TOOLCHAIN_PATH=C:\iar\ewarmc-10.10.2\arm\bin
 
-cd <solution>\<solution>          rem  e.g. ra6m5_iar\ra6m5_iar
+cd rasc\<solution>\<solution>     rem  e.g. rasc\ra6m5_iar\ra6m5_iar
 cmake --preset DebugCI
 cmake --build --preset DebugCI
 ```
@@ -167,7 +183,7 @@ previous TrustZone attribution, and nothing warns.** The build does not notice o
 Delete the four build trees first, then configure and build again:
 
 ```bat
-rem  from the folder that holds all four projects, e.g. C:\...\ra6m5_iar
+rem  from the folder that holds all four projects, e.g. rasc\ra6m5_iar
 rd /s /q ra6m5_iar\build
 rd /s /q ra6m5_iar_mcuboot\build
 rd /s /q ra6m5_iar_secure\build

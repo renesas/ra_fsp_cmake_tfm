@@ -9912,3 +9912,73 @@ Two bench faults, both repeated rather than recorded, as [D173] prescribes. `arm
 failed once with `could not create temporary file whilst writing archive: Permission denied`
 while two builds ran at once; the leg rebuilt clean on its own with no errors. The probe link
 dropped on the isolation 2 and isolation 3 runs, one retry each, both then complete.
+
+---
+
+## D177 — both project sets ship: RASC under `rasc/`, the e2 set stays where it is
+
+**Date:** 2026-12-16 · **Status:** Accepted · **Supersedes:** [D166] · **Builds on:** [D174], [D176] · **Evidence:** four solutions copied in at 226 MB and 6,538 files, 36 layout files tracked; a build driven from the in-repo path reproduces the external-path figures to the byte
+
+### The decision
+
+`rasc/` carries all four RASC CMake solutions - RA6M5 and RA8M2, GNUARM and IAR - as twelve
+projects plus four solution directories. The twelve e2 projects stay at the top level, unchanged.
+`FSP_CMAKE` selects between them and needs no script change, because it is prepended to the
+project name: `FSP_CMAKE=<repo>/rasc/ra8m2_gcc` resolves all three `FSP_*_APP_DIR` values.
+
+Each RASC project's root `bsp_linker_info.h` and `memory_regions`/`fsp_gen` fragment are
+tracked - 36 files, `.ld` for GNUARM and `.icf` for IAR. That is what [D166] was for: a clone
+configures and builds with no generator run and no e2 studio.
+
+Verified by building the RA8M2 GNUARM application chain with `FSP_CMAKE` pointing inside the
+repository. It produced bl2 27,952, `tfm_s` 235,360 and `tfm_ns` 7,272 against the 555,520 and
+294,400 regions - identical to the same build from the external solution - and modified no
+tracked file under `rasc/`.
+
+### What this changes in [D166]
+
+[D166] ordered the work as: convert each of the twelve directories to a RASC project **in
+place**, keeping its name, then track the layout files. The goal and the reasoning stand; the
+ordering does not. The e2 set is retained for now, so the two cannot share a path and the RASC
+set goes to a new one. Converting in place remains the end state if the e2 set is ever retired.
+
+### The cost, which is not only size
+
+`.git` is 30 MB and roughly doubles. Git cannot dedupe against the e2 set: of the 475
+differences between an e2 project and its RASC counterpart, 427 are under `ra/`, because the
+packs differ - `6.7.0` under `rasc/`, `6.7.0-beta0+20260925.818e720c` at the top level.
+
+**That divergence changes test results, which is the real price of keeping both.** The beta pack
+lacks `BSP_FEATURE_RSIP_RSIP_E50D_SUPPORTED` in `rsa_alt_process.c`, so an RA8M2 secure image
+built from the e2 set has no RSA-2048 plaintext keygen, is about 19 KB smaller, and fails PSA
+Arch crypto test 216 - which passes from `rasc/` ([D174], [D176]). TEST_RESULTS describes the
+RASC route only. Recorded as an open hazard rather than fixed; regenerating the twelve e2
+projects at 6.7.0 would fix it and is not done here.
+
+### Rejected
+
+**Track only the three layout files into the existing e2 project roots.** Far cheaper - 36 small
+files, no second source tree - and it delivers clone-and-build on its own. Rejected because the
+tracked root copy would describe a 6.7.0 generate while the `ra/` beside it is the beta pack, and
+because a user who then builds those projects in e2 gets a `Debug/` copy alongside the root one,
+which `fsp_layout_dir()` compares and rejects on any disagreement. The failure would be a
+configure error in a tree the user had not knowingly changed.
+
+**RA8M2 only.** Half the size, and it matches where the work is, but it leaves the two parts
+built by different routes and doubles the explaining.
+
+### Mechanics
+
+`.gitignore` gains `build/` and `.theia/`; `Debug/` stays ignored, and the comment now states why
+the root copies are tracked while the `Debug/` ones are not. The copy excluded `build/` (240 to
+302 MB per project), `.theia`, `.vscode` and `*.sbd`.
+
+`fsp_layout_dir()` reported the `Debug/` case and the both-present case but took the root case
+silently, while its own header claimed every choice is reported. With `rasc/` present the silent
+case is the normal one, and knowing which layout a build used is the check that catches a
+mis-set `FSP_CMAKE` ([D176]), so the root branch now reports too.
+
+RASC generates a `README.md` in each project and solution directory, so 16 more documents are
+tracked. `build_doc_html.py` renders only top-level documents, so they do not reach
+`docs/learning/ref/`. They name the build presets `Debug` and `Release`, which do not exist in
+the emitted set; GETTING_STARTED §4 already records that, and the generated file is left alone.

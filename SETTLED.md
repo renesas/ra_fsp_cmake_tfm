@@ -6,12 +6,12 @@
 
 | | |
 |---|---|
-| Entries | **176** |
+| Entries | **177** |
 | Standing | **161** |
-| Superseded | **15** |
+| Superseded | **16** |
 | Standing but corrected on some point | **47** |
 | Standing, but the question they left open is closed | **7** |
-| Supersede lineages | **11** |
+| Supersede lineages | **12** |
 
 ---
 
@@ -32,6 +32,7 @@ A later entry **supersedes** an earlier one: same question, newer answer. Citing
 | D107 → **D108** | `D108` | D108 supersedes D107 |
 | D132 → **D133** | `D133` | D132 corrects D094, D065, D120; D133 supersedes D132; D133 corrects D132 |
 | D143 → **D155** | `D155` | D155 supersedes D143 |
+| D166 → **D177** | `D177` | D177 supersedes D166 |
 
 ---
 
@@ -41,7 +42,7 @@ Nothing supersedes these. The title is the position. Where a later entry correct
 
 Accepted as written, with nothing later correcting or closing them - read the entry in [DECISIONS.md](DECISIONS.md) for the position:
 
-`D004` `D005` `D006` `D007` `D010` `D011` `D012` `D013` `D015` `D016` `D017` `D018` `D019` `D020` `D021` `D022` `D023` `D024` `D025` `D026` `D027` `D028` `D030` `D032` `D033` `D034` `D038` `D043` `D044` `D045` `D046` `D048` `D049` `D050` `D051` `D053` `D054` `D055` `D056` `D057` `D058` `D059` `D060` `D061` `D062` `D063` `D064` `D066` `D067` `D068` `D069` `D070` `D071` `D072` `D073` `D074` `D076` `D077` `D078` `D080` `D081` `D086` `D088` `D089` `D092` `D096` `D100` `D101` `D103` `D105` `D106` `D109` `D118` `D127` `D131` `D133` `D134` `D135` `D137` `D138` `D139` `D141` `D142` `D145` `D146` `D147` `D148` `D149` `D150` `D151` `D152` `D155` `D156` `D160` `D161` `D162` `D163` `D164` `D165` `D166` `D168` `D172` `D173` `D174` `D175` `D176`
+`D004` `D005` `D006` `D007` `D010` `D011` `D012` `D013` `D015` `D016` `D017` `D018` `D019` `D020` `D021` `D022` `D023` `D024` `D025` `D026` `D027` `D028` `D030` `D032` `D033` `D034` `D038` `D043` `D044` `D045` `D046` `D048` `D049` `D050` `D051` `D053` `D054` `D055` `D056` `D057` `D058` `D059` `D060` `D061` `D062` `D063` `D064` `D066` `D067` `D068` `D069` `D070` `D071` `D072` `D073` `D074` `D076` `D077` `D078` `D080` `D081` `D086` `D088` `D089` `D092` `D096` `D100` `D101` `D103` `D105` `D106` `D109` `D118` `D127` `D131` `D133` `D134` `D135` `D137` `D138` `D139` `D141` `D142` `D145` `D146` `D147` `D148` `D149` `D150` `D151` `D152` `D155` `D156` `D160` `D161` `D162` `D163` `D164` `D165` `D168` `D172` `D173` `D174` `D175` `D176` `D177`
 
 The rest carry a status, a correction or a closure:
 
@@ -105,7 +106,7 @@ The rest carry a status, a correction or a closure:
 
 ---
 
-## Superseded (15)
+## Superseded (16)
 
 Kept for the reasoning. **Do not cite one of these without reading what replaced it** — in several cases the later entry reverses the earlier claim outright.
 
@@ -126,4 +127,5 @@ Kept for the reasoning. **Do not cite one of these without reading what replaced
 | `D111` | 2026-10-09 | supersedes [D098]: there is no config switch for the RSA-2048 keygen gap; the guard is on the engine | `D160` |
 | `D132` | 2026-10-22 | the RA6M4 brick is a write to a reserved area; no field needs naming | `D133` |
 | `D143` | 2026-10-29 | the deliverable repository moves into the Renesas organisation; the scripts stop depending on its directory name; the rename waits on admin | `D155` |
+| `D166` | 2026-12-02 | the repository carries the generated layout, so a clone builds with no RASC; the conversion to RASC projects comes first | `D177` |
 

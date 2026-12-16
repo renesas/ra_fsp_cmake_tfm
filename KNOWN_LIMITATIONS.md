@@ -100,8 +100,8 @@ recorded the token still verifies. Confirm by reading the boot record
 Each bootloader project carries `ra/mcu-tools/MCUboot/`, which RASC generates, and that tree
 includes MCUboot's own published test keys - `root-ec-p256.pem`, `root-rsa-2048.pem`,
 `enc-*-priv.pem` and the `root-mldsa-*.pem` set, 12 files per project. They are upstream
-MCUboot's, not generated here, and they are byte-identical across the five bootloader
-projects.
+MCUboot's, not generated here, and they are byte-identical across all nine bootloader projects,
+five in the e2 set and four under `rasc/`.
 
 **Nothing in this port uses them.** No build file references one, and `rm_mcuboot_port` is not
 built ([DESIGN.md](DESIGN.md) §5). Signing uses `MCUBOOT_KEY_S` and `MCUBOOT_KEY_NS`, and BL2
@@ -124,6 +124,15 @@ the coalesced image (about 16.8 MB) that destroyed two boards. Flashing rule:
 Every shipped launch keeps `setTZBoundaries` false for every probe
 ([GETTING_STARTED.md](GETTING_STARTED.md) §6). The two `Debug_SSD` launches in `e2_baseline/`
 keep `true` because they show unmodified e2 output.
+
+### The two project sets are built from different FSP packs
+
+`rasc/` is FSP `6.7.0`; the e2 projects at the top level are `6.7.0-beta0+20260925.818e720c`.
+The difference is not cosmetic. The beta pack lacks `BSP_FEATURE_RSIP_RSIP_E50D_SUPPORTED` in
+`rsa_alt_process.c`, so an RA8M2 secure image built from the e2 set has no RSA-2048 plaintext
+key generation, is about 19 KB smaller, and fails PSA Arch crypto test 216 — which passes on the
+RASC set. [TEST_RESULTS.md](TEST_RESULTS.md) describes the RASC route only. Regenerate the e2
+projects at 6.7.0 before treating the two as equivalent.
 
 ### Secure-slot space
 
@@ -163,10 +172,10 @@ Both pass on hardware; regenerating one set against the other's board changes th
 
 - **TF-M 2.3 and Mbed TLS v4**, after FSP migrates to Mbed TLS v4.1. Until then the port is TF-M
   v2.2.0 with FSP's Mbed TLS 3.6.6.
-- **RASC-generated projects.** RASC emits an equivalent CMake project set on both RA6M5 and
-  RA8M2, and the port reads its layout from either that set or an e2 `Debug/` directory. Two
-  things are unresolved: this repository still ships the e2 projects, so a clone cannot take
-  that route yet ([GETTING_STARTED.md](GETTING_STARTED.md) §4); and debugging, because RASC
-  projects cannot be imported into e2 studio.
+- **RASC-generated projects.** Four solutions ship under `rasc/`, covering both parts and both
+  toolchains, and a clone builds from them with no e2 studio
+  ([GETTING_STARTED.md](GETTING_STARTED.md) §4). What is unresolved is debugging, because RASC
+  projects cannot be imported into e2 studio, and the pack divergence below. Retiring the e2
+  set is not planned yet.
 - **Suites never run** (Firmware Update, SLIH above isolation 1, PSA Arch Firmware Framework):
   [TEST_RESULTS.md](TEST_RESULTS.md) §9.

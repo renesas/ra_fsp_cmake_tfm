@@ -58,7 +58,7 @@ both toolchains. Read its §6 safety rules before the first flash.
 
 | | |
 |---|---|
-| `ra_fsp_cmake_tfm` (here) | the e2 studio solutions and generated FSP projects, `scripts/`, and the documents below |
+| `ra_fsp_cmake_tfm` (here) | two generated FSP project sets - RASC CMake under `rasc/`, e2 studio at the top level - plus `scripts/` and the documents below |
 | `trusted-firmware-m` | the TF-M fork carrying the RA platform ports, and a small patch queue against upstream |
 
 RASC is the source of configuration truth: the build consumes the generated projects and never

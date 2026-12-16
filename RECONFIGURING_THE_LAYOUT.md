@@ -91,11 +91,17 @@ assertions do not cover, add one.
 
 ## 4. Procedure
 
-1. Change the layout in the e2 solution. The Memory tab of the solution, not a project.
-2. Rebuild all three e2 projects (secure, bootloader, non-secure). Not regenerate - build.
-   The bootloader one matters because the OFS addresses come from its `Debug/memory_regions.*`
-   on RA8M2, and [PORTING.md](PORTING.md) §5 asks for all three. Confirm
-   `<project>/Debug/bsp_linker_info.h` has the new values before going on.
+1. Change the layout on the Memory tab of the solution, not a project. Under `rasc/` that is
+   `<solution>/<solution>/solution.xml`, which RASC rewrites when you save.
+2. Regenerate or rebuild all three projects (secure, bootloader, non-secure). The bootloader one
+   matters because the OFS addresses come from its `memory_regions.*` on RA8M2, and
+   [PORTING.md](PORTING.md) §5 asks for all three.
+   - `rasc/`: delete the four `build/` trees and build the solution once. Its prebuild step runs
+     RASC, which rewrites each project's root `bsp_linker_info.h`. Stamps make a second build a
+     no-op, so a stale tree keeps the previous layout with no warning.
+   - e2: build, not regenerate - only a build writes `Debug/`.
+
+   Either way, confirm the new values are in `bsp_linker_info.h` before going on.
 3. Reconfigure TF-M from a deleted build directory; a stale `CMakeCache.txt` keeps the old values
    silently.
 4. Build and read the assertions (§3).
