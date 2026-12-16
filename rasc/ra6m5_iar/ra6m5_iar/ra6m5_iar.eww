@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<workspace>
+    <project>
+        <path>$WS_DIR$\ra6m5_iar.ewp</path>
+    </project>
+    <project>
+        <path>$WS_DIR$\..\ra6m5_iar_mcuboot\ra6m5_iar_mcuboot.ewp</path>
+    </project>
+    <project>
+        <path>$WS_DIR$\..\ra6m5_iar_secure\ra6m5_iar_secure.ewp</path>
+    </project>
+    <project>
+        <path>$WS_DIR$\..\ra6m5_iar_nonsecure\ra6m5_iar_nonsecure.ewp</path>
+    </project>
+    <batchBuild />
+</workspace>

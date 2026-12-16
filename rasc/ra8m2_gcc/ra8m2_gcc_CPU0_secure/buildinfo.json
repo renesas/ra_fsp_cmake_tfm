@@ -1,0 +1,51 @@
+{
+  "definedMacros": [
+    "_RENESAS_RA_",
+    "_RA_TZ_SECURE",
+    "_RA_CORE=CPU0",
+    "_RA_ORDINAL=1"
+  ],
+  "sourcePaths": [
+    "ra_gen",
+    "src",
+    "ra"
+  ],
+  "companionSourcePaths": [
+    "ra/arm"
+  ],
+  "excludedFilePaths": [],
+  "includePaths": [
+    "ra_cfg/fsp_cfg/bsp",
+    "ra_gen",
+    "ra_cfg/arm/mbedtls",
+    "ra_cfg/fsp_cfg",
+    "src",
+    "ra/fsp/inc",
+    "ra/fsp/inc/api",
+    "ra/fsp/inc/instances",
+    "ra/arm/CMSIS_6/CMSIS/Core/Include",
+    "ra_cfg/arm",
+    "ra/arm/mbedtls/include",
+    "ra/arm/mbedtls/library",
+    "ra/fsp/src/r_sce/crypto_procedures/src/rsip_e50d/plainkey/private/inc",
+    "ra/fsp/src/r_sce/crypto_procedures/src/rsip_e50d/plainkey/public/inc",
+    "ra/fsp/src/r_sce/crypto_procedures/src/rsip_e50d/plainkey/primitive",
+    "ra/fsp/src/r_sce/common",
+    "ra/fsp/src/r_sce",
+    "ra/fsp/src/rm_psa_crypto/inc"
+  ],
+  "libraryPaths": [],
+  "libraryNames": [],
+  "objectFiles": [],
+  "linkerScript": "script/fsp.ld",
+  "targetDeviceName": "R7KA8M2JFLCAC",
+  "entrySymbol": "Reset_Handler",
+  "isPreBuildContentGenEnabled": true,
+  "isPostBuildContentGenEnabled": true,
+  "isTargetDeviceSupportsTrustZone": true,
+  "buildOptionsMap": {
+    "cmse": "true"
+  },
+  "targetDeviceCommand": "R7KA8M2JF",
+  "targetCoreName": "CPU0"
+}

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project>
+    <fileVersion>4</fileVersion>
+    <configuration>
+        <name>Debug</name>
+        <toolchain>
+            <name>CMake_ARM</name>
+        </toolchain>
+        <debug>1</debug>
+        <settings>
+            <name>CMake</name>
+            <archiveVersion>1</archiveVersion>
+            <data />
+        </settings>
+    </configuration>
+    <configuration>
+        <name>Release</name>
+        <toolchain>
+            <name>CMake_ARM</name>
+        </toolchain>
+        <debug>1</debug>
+        <settings>
+            <name>CMake</name>
+            <archiveVersion>1</archiveVersion>
+            <data />
+        </settings>
+    </configuration>
+    <configuration>
+        <name>RelWithDebInfo</name>
+        <toolchain>
+            <name>CMake_ARM</name>
+        </toolchain>
+        <debug>1</debug>
+        <settings>
+            <name>CMake</name>
+            <archiveVersion>1</archiveVersion>
+            <data />
+        </settings>
+    </configuration>
+    <configuration>
+        <name>MinSizeRel</name>
+        <toolchain>
+            <name>CMake_ARM</name>
+        </toolchain>
+        <debug>1</debug>
+        <settings>
+            <name>CMake</name>
+            <archiveVersion>1</archiveVersion>
+            <data />
+        </settings>
+    </configuration>
+    <file>
+        <name>$PROJ_DIR$\CMakeLists.txt</name>
+        <tag>IAR.ControlFile</tag>
+    </file>
+    <projectSettings>
+        <CMake_ARM>
+            <cmakeBuildDir>$PROJ_DIR$\build\Debug</cmakeBuildDir>
+            <cmakeExtraOptions>-DCMAKE_BUILD_TYPE=Debug</cmakeExtraOptions>
+            <cmakeGenerator>Ninja</cmakeGenerator>
+        </CMake_ARM>
+    </projectSettings>
+</project>

@@ -1,0 +1,53 @@
+{
+  "folders": [
+    {
+      "path": "."
+    },
+    {
+      "path": "../ra6m5_gcc_mcuboot/"
+    },
+    {
+      "path": "../ra6m5_gcc_secure/"
+    },
+    {
+      "path": "../ra6m5_gcc_nonsecure/"
+    }
+  ],
+  "settings": {
+    "cmake.options.statusBarVisibility": "visible",
+    "clangd.arguments": [
+      "--query-driver=${env:ARM_GCC_TOOLCHAIN_PATH}*",
+      "--compile-commands-dir=${workspaceFolder}",
+      "--background-index"
+    ],
+    "cmake.options.advanced": {
+      "testPreset": {
+        "statusBarVisibility": "hidden"
+      },
+      "packagePreset": {
+        "statusBarVisibility": "hidden"
+      },
+      "cpack": {
+        "statusBarVisibility": "hidden"
+      },
+      "ctest": {
+        "statusBarVisibility": "hidden"
+      },
+      "workflow": {
+        "statusBarVisibility": "hidden"
+      },
+      "workflowPreset": {
+        "statusBarVisibility": "hidden"
+      },
+      "build": {
+        "statusBarVisibility": "inherit"
+      },
+      "launch": {
+        "statusBarVisibility": "inherit"
+      },
+      "debug": {
+        "statusBarVisibility": "inherit"
+      }
+    }
+  }
+}

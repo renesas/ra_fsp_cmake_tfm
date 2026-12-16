@@ -11,6 +11,12 @@
 # so it builds out of the box. That is a different repo; this rule stands here.
 Debug/
 
+# rasc/ is the other half of that story. A RASC CMake project writes the same three layout
+# files to the PROJECT ROOT at generation time, with no compile, so those copies ARE tracked
+# and a clone configures without building anything first. Only the CMake output is ignored.
+build/
+.theia/
+
 # J-Link session logs, written into whichever project was launched.
 # NOT *.jlink - those are flash/debug command SCRIPTS (the per-project Debug_SSD and
 # ra*_TFM* ones) and are tracked deliberately.
