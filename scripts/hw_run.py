@@ -47,6 +47,17 @@ ATTEMPTS = 3
 # session; back-to-back cycles are where the link has failed.
 SETTLE_SECONDS = 3
 
+# RA8 parts answer MRAM at two aliases a fixed distance apart (BSP_FEATURE_TZ_NS_OFFSET), and
+# which one reaches a given byte is decided by the RDPM boundary rather than by the address
+# (DECISIONS D073). A launch that loads an image at or above this delta is on such a part.
+MRAM_NS_OFFSET = 0x10000000
+MRAM_SECURE_BASE = 0x02000000
+# R_PSCU_BASE + CFSAMONA, from R7KA8M2JF_core0.h. CFS2 holds the offset at which non-secure
+# MRAM starts. With no partition programmed the field reads saturated, i.e. a device whose
+# non-secure region begins past the end of the array.
+CFSAMONA_ADDR = 0x40204030
+CFSAMONA_CFS2_MSK = 0x00FF8000
+
 # A flash session that prints any of these did not program the part, whatever it exits with.
 _FLASH_ERROR_RE = re.compile(
     r"Failed to erase|Failed to configure AP|Failed to initialize DAP|"
@@ -142,6 +153,54 @@ def rtt_address(axf, nm=DEFAULT_NM):
     return None
 
 
+def launch_ns_boundary(launch):
+    """The MRAM offset at which non-secure starts, as this launch's load addresses imply it.
+
+    None on a part with one alias, where there is no boundary for an erase to respect.
+    """
+    ns = [int(img["offset"], 16) for img in launch["images"]
+          if img["load"] and img["offset"] and int(img["offset"], 16) >= MRAM_NS_OFFSET]
+    if not ns:
+        return None
+    return min(ns) - MRAM_NS_OFFSET - MRAM_SECURE_BASE
+
+
+def provisioned_ns_boundary(launch, jlink_dir, out_dir):
+    """The MRAM offset at which non-secure starts, read out of the device.
+
+    The boundary is whatever RDPM programmed, never a family constant and never a build-time
+    value. A device partitioned to a different profile than the images were built for picks
+    the wrong alias for every access, and nothing in the build can see it (DECISIONS D074,
+    D076), so it is read here - the way the RTT addresses are read from the .axf rather than
+    cached. The session halts the core and reads one register; it programs nothing.
+    """
+    cmd_path = os.path.join(out_dir, "cfsamona.jlink")
+    log_path = os.path.join(out_dir, "cfsamona.txt")
+    with open(cmd_path, "w", encoding="utf-8") as fh:
+        fh.write("device %s\nsi SWD\nspeed %s\nconnect\nhalt\nmem32 0x%08X, 1\nexit\n"
+                 % (launch["device"], launch["speed"], CFSAMONA_ADDR))
+    with open(log_path, "w", encoding="utf-8") as out:
+        try:
+            subprocess.run([os.path.join(jlink_dir, "JLink.exe"), "-CommandFile", cmd_path],
+                           stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
+                           timeout=FLASH_TIMEOUT)
+        except subprocess.SubprocessError as exc:
+            raise LaunchError("reading CFSAMONA failed: %s; see %s" % (exc, log_path))
+    with open(log_path, encoding="utf-8", errors="replace") as fh:
+        text = fh.read()
+    m = re.search(r"%s\s*=\s*([0-9A-Fa-f]{8})" % ("%08X" % CFSAMONA_ADDR), text)
+    if not m:
+        raise LaunchError("could not read CFSAMONA; see %s" % log_path)
+    raw = int(m.group(1), 16)
+    if (raw & CFSAMONA_CFS2_MSK) == CFSAMONA_CFS2_MSK:
+        raise LaunchError(
+            "CFSAMONA reads 0x%08X: the TrustZone partition is not programmed, so the whole "
+            "of MRAM is secure and the non-secure alias has nothing behind it. Flashing would "
+            "stall erasing it and the secure image would fault handing off to non-secure. "
+            "Program the boundaries with RDPM (RA8M2_SOLUTION.md) first." % raw)
+    return raw & CFSAMONA_CFS2_MSK
+
+
 def program_entries(launch):
     """The images that actually reach flash, as (address, path) in load order.
 
@@ -196,10 +255,26 @@ def program_entries(launch):
     return out
 
 
-def flash_commands(launch, rtt_addrs=()):
-    """J-Link Commander command file that erases and programs the loadable images."""
+def flash_commands(launch, rtt_addrs=(), erase_limit=None):
+    """J-Link Commander command file that erases and programs the loadable images.
+
+    erase_limit is the last secure-alias address the erase may touch, or None for a chip
+    erase. J-Link registers one bank across the whole array at the secure alias, so on a
+    partitioned part a chip erase walks addresses that answer only on the non-secure alias
+    and spends about 33 seconds per 32 KB sector failing to erase each one - 42 sectors of it
+    on RA8M2, which reads as a hang rather than an error. Erasing only as far as the boundary
+    still covers BL2, the ITS/PS backing region, the secure slots and the NSC, and each
+    loadfile then erases the sectors it programs.
+
+    What this does NOT erase is the non-secure secondary slot: J-Link reports no bank within
+    any range given at the non-secure alias, so `erase` cannot reach it and nothing is loaded
+    there to erase it in passing. A run therefore inherits whatever the previous one left in
+    that slot.
+    """
     lines = ["device %s" % launch["device"], "si SWD",
-             "speed %s" % launch["speed"], "connect", "halt", "erase"]
+             "speed %s" % launch["speed"], "connect", "halt",
+             "erase" if erase_limit is None
+             else "erase 0x%08X 0x%08X" % (MRAM_SECURE_BASE, erase_limit)]
     for addr, img_path in program_entries(launch):
         lines.append("loadfile %s" % img_path if addr is None
                      else "loadfile %s,%s" % (img_path, addr))
@@ -477,11 +552,29 @@ def main():
 
     launch = read_launch(args.launch)
     targets = capture_targets(launch)
-    # Build the command text before creating the file: a refused launch must not leave an
-    # empty flash.jlink behind for someone to find and run.
-    commands = flash_commands(launch, [a for _, _, a in targets if a])
+    # Reject a missing or unsafe image before the probe is touched at all, not just before
+    # the erase: the boundary read below halts the core.
+    program_entries(launch)
     out_dir = args.out or os.path.join(os.path.expanduser("~"), ".hw_run", launch["name"])
     os.makedirs(out_dir, exist_ok=True)
+
+    # The launch says where non-secure begins; CFSAMONA says where it actually begins on this
+    # device. A dry run has only the first, which is why it reports its source.
+    intended = launch_ns_boundary(launch)
+    boundary = intended
+    if intended is not None and not args.dry_run:
+        boundary = provisioned_ns_boundary(launch, args.jlink_dir, out_dir)
+        if boundary != intended:
+            raise LaunchError(
+                "CFSAMONA puts non-secure MRAM at 0x%X, but this launch loads its non-secure "
+                "image as though it began at 0x%X. The device is partitioned to a different "
+                "profile than these images were built for; every access would pick the wrong "
+                "alias." % (boundary, intended))
+    erase_limit = None if boundary is None else MRAM_SECURE_BASE + boundary - 1
+
+    # Build the command text before creating the file: a refused launch must not leave an
+    # empty flash.jlink behind for someone to find and run.
+    commands = flash_commands(launch, [a for _, _, a in targets if a], erase_limit)
 
     cmd_path = os.path.join(out_dir, "flash.jlink")
     with open(cmd_path, "w", encoding="utf-8") as fh:
@@ -489,6 +582,10 @@ def main():
 
     print("launch   : %s" % launch["path"])
     print("device   : %s @ %s kHz" % (launch["device"], launch["speed"]))
+    if boundary is not None:
+        print("boundary : non-secure MRAM at 0x%X, %s; erasing to 0x%08X"
+              % (boundary, "read from CFSAMONA" if not args.dry_run
+                 else "as the launch implies it - not read, this is a dry run", erase_limit))
     print("flash    : %s" % cmd_path)
     for addr, img_path in program_entries(launch):
         print("    program %-10s %s" % (addr or "(own)", img_path))
