@@ -59,9 +59,19 @@ CFSAMONA_ADDR = 0x40204030
 CFSAMONA_CFS2_MSK = 0x00FF8000
 
 # A flash session that prints any of these did not program the part, whatever it exits with.
+# The link failures were seen on this bench. `Verification failed` and `Timeout while erasing
+# sectors` were recorded verbatim from an unprovisioned part (DECISIONS D175). `Error while
+# programming` has not been seen here and is matched because it can mean nothing else.
 _FLASH_ERROR_RE = re.compile(
     r"Failed to erase|Failed to configure AP|Failed to initialize DAP|"
-    r"Communication timed out|Could not (?:connect|halt)|Cannot connect")
+    r"Communication timed out|Could not (?:connect|halt)|Cannot connect|"
+    r"Verification failed|Timeout while erasing sectors|Error while programming")
+
+# Commander echoes every command it runs, so each download's outcome sits between its own
+# `Downloading file [` line and the next prompt.
+_DOWNLOAD_RE = re.compile(r"Downloading file \[.*?(?=J-Link>|\Z)", re.S)
+_DOWNLOAD_OK_RE = re.compile(r"^O\.K\.\s*$", re.M)
+_ERASE_DONE_RE = re.compile(r"Erasing done\.")
 
 # A loadable image line in the launch file:
 #   <path>|<load>|<?>|<symbols>|<offset>|...
@@ -319,6 +329,44 @@ def capture_targets(launch):
     return out
 
 
+def flash_session_ok(text):
+    """Whether a session's own output says it erased and programmed the part.
+
+    Its exit code does not say. A session that failed every download still exits 0
+    (DECISIONS D175), which is why this reads the output instead.
+
+    Two checks, because neither covers the other's blind spot. First, every download is
+    acknowledged: Commander prints a bare O.K. line after each one that succeeded, so a
+    download block without that line did not program. Counting those lines over the whole
+    session will not do - a USB resync warning splits `Connecting to J-Link via USB...O.K.`
+    and leaves an O.K. of its own before the first download. Second, no known failure
+    string, because a failure can still print its acknowledgement and an erase failure
+    happens before any download at all.
+
+    `Timeout while calculating CRC` is deliberately not one of those strings. It is a failed
+    fast compare, which falls back to a full read-back that can pass. Twelve of them preceded
+    the failure in D175, but `Verification failed` is what records the outcome.
+
+    A session that never reaches its hold is not this function's case. _wait_for catches that
+    one and the run stops there, which is what happened to the chip erase D175 measured.
+
+    Returns (ok, reason), where reason is empty when ok.
+    """
+    if not _ERASE_DONE_RE.search(text):
+        return False, "the erase did not report completion"
+    downloads = _DOWNLOAD_RE.findall(text)
+    if not downloads:
+        return False, "no image was downloaded"
+    silent = sum(1 for d in downloads if not _DOWNLOAD_OK_RE.search(d))
+    if silent:
+        return False, ("%d of %d downloads were not acknowledged"
+                       % (silent, len(downloads)))
+    hit = _FLASH_ERROR_RE.search(text)
+    if hit:
+        return False, "the session reported %s" % hit.group(0)
+    return True, ""
+
+
 def _wait_for(path, marker, timeout):
     """True once marker appears in the file at path, False if timeout passes first."""
     deadline = time.time() + timeout
@@ -346,6 +394,9 @@ def run_cycle(launch, block, addr, out_dir, seconds, jlink_dir, cmd_path):
 
     JLinkRTTLogger streams until it is killed, so the drain is a fixed wait. It also
     prompts before overwriting, which would hang unattended: remove the file first.
+
+    Returns (log_path, flash_ok, reason). The log is absent when the capture never
+    attached, which is a result the caller handles rather than an error.
     """
     log_path = os.path.join(out_dir, block + ".log")
     diag_path = log_path + ".jlink.txt"
@@ -392,9 +443,9 @@ def run_cycle(launch, block, addr, out_dir, seconds, jlink_dir, cmd_path):
                 except subprocess.TimeoutExpired:
                     logger.kill()
     with open(flash_path, encoding="utf-8", errors="replace") as fh:
-        flash_ok = _FLASH_ERROR_RE.search(fh.read()) is None
+        flash_ok, flash_why = flash_session_ok(fh.read())
     time.sleep(SETTLE_SECONDS)
-    return log_path, flash_ok
+    return log_path, flash_ok, flash_why
 
 
 _SUITE_RESULT_RE = re.compile(r"Test suite '(?P<name>.+?)' has.*?(?P<verdict>PASSED|FAILED)")
@@ -623,22 +674,29 @@ def main():
     for n, block in enumerate(blocks, 1):
         print("\n=== cycle %d of %d: %s  rtt %s" % (n, len(blocks), block, addrs[block]))
         for attempt in range(1, ATTEMPTS + 1):
-            log_path, flash_ok = run_cycle(launch, block, addrs[block], out_dir,
-                                           args.seconds, args.jlink_dir, cmd_path)
-            with open(log_path, encoding="utf-8", errors="replace") as fh:
-                parsed = parse_log(fh.read())
+            log_path, flash_ok, flash_why = run_cycle(
+                launch, block, addrs[block], out_dir, args.seconds, args.jlink_dir, cmd_path)
+            # JLinkRTTLogger creates the log only once it has attached, so a logger that
+            # never attached leaves none behind. That is the no-capture case the retry
+            # below exists for, so it is read as the empty capture it is.
+            captured = ""
+            if os.path.exists(log_path):
+                with open(log_path, encoding="utf-8", errors="replace") as fh:
+                    captured = fh.read()
+            parsed = parse_log(captured)
             v = verdict(parsed)
             # A real test failure is a result and is reported as it stands. Only a cycle
             # that produced no usable capture, or one whose flashing failed, is repeated.
             if flash_ok and v in ("PASS", "FAIL", "NO TESTS"):
                 break
             if attempt < ATTEMPTS:
+                why = ("flash failed, %s" % flash_why) if not flash_ok else v
                 print("   %s: %s, retrying (%d of %d)"
-                      % (block, "flash failed" if not flash_ok else v,
-                         attempt + 1, ATTEMPTS))
+                      % (block, why, attempt + 1, ATTEMPTS))
         if not flash_ok:
-            print("   %s: flashing failed on every attempt; see %s"
-                  % (block, os.path.join(out_dir, block + ".flash.txt")), file=sys.stderr)
+            print("   %s: flashing failed on every attempt, %s; see %s"
+                  % (block, flash_why, os.path.join(out_dir, block + ".flash.txt")),
+                  file=sys.stderr)
         report(parsed)
         verdicts.append(verdict(parsed))
     print("\noverall  : %s" % ", ".join("%s %s" % (b, v)
