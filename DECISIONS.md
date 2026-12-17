@@ -10023,3 +10023,49 @@ was not kept, so the comment in `flash_commands` now says at most ten sectors ra
 the field can hold and it is far outside any RA8M2 array, so reading it as "the end of the array"
 was never right whatever the size. It means the field is unprogrammed. The tool tests for the
 saturated value itself, which is what [D175] implemented and what this entry leaves alone.
+
+## D179 — flashing is judged by the session's own success markers, and a missing capture is a retry
+
+**Date:** 2026-12-17 · **Status:** Accepted · **Builds on:** [D173], [D175] · **Closes:** the two defects [D175] left unscoped · **Evidence:** `flash_session_ok()` run over 67 recorded `*.flash.txt` sessions, 66 accepted and the one rejected is the chip erase that hung; seeded failures caught in each of the five ways the function can refuse
+
+### The decision
+
+`scripts/hw_run.py` decides whether a part was programmed by reading the J-Link session's own
+output for success, not only for error strings. Two checks, because neither covers the other's
+blind spot:
+
+- Every download carries its own acknowledgement. Commander prints a bare `O.K.` line after
+  each download that succeeded, between that download's `Downloading file [` line and the next
+  prompt.
+- No known failure string. `_FLASH_ERROR_RE` gained `Verification failed`, `Timeout while
+  erasing sectors` and `Error while programming`.
+
+A failure can still print its acknowledgement, and an erase failure happens before any download
+exists to acknowledge, so the error strings stay. Equally, J-Link's error vocabulary is not
+knowable from this bench, so the acknowledgement check carries the cases no string names.
+
+### Why the acknowledgements are not counted
+
+A count over the whole session is wrong. `Connecting to J-Link via USB...O.K.` is one line, but
+a USB resync warning splits it and leaves an `O.K.` of its own before the first download. Five
+of the 67 recorded sessions carry that extra line and all five programmed correctly. Each
+download's acknowledgement is therefore looked for inside that download's own block.
+
+### What is deliberately tolerated
+
+`Timeout while calculating CRC`. It is a failed fast compare, and the full read-back it falls
+back to can pass. Twelve of them preceded the failure in [D175], but `Verification failed` is
+what recorded the outcome, and that is the string matched.
+
+### The missing capture log
+
+`JLinkRTTLogger` creates the log only once it has attached, so a logger that never attached
+leaves none. The run opened it unconditionally and ended in `FileNotFoundError`, which is not a
+result and lost the attempt. It is now read as the empty capture it is, which `parse_log` scores
+`NO RESULT`, so [D173]'s retry takes it like any other cycle that captured nothing.
+
+### What this does not change
+
+A session that never reaches its hold. `_wait_for` already catches that and stops the run, which
+is what happened to the chip erase [D175] measured: its log ends mid-command with no error string
+in it, and no reading of that log would have helped.
